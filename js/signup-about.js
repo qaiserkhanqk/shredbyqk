@@ -40,6 +40,10 @@ export function renderAbout() {
     <label class="field about-q" id="aboutAge"><b>How old are you?</b><input id="aboutYears" type="number" inputmode="numeric" min="13" max="99" placeholder="e.g. 30" value="${about.years || ''}"></label>
     <p class="note" id="aboutNote" ${about.age === 'under18' ? '' : 'hidden'}>${esc(about.age === 'under18' ? (r.note || '') : '')}</p>
     <p class="note">Stays on this phone. Change it any time.</p>`;
+  // 1 Jan 2027: the under-18 note shows while the age is typed. Drawn on leaving the box, it pushed Next down in the middle
+  // of a tap on it, and the tap was lost (found by tests/female-signup-ui.cjs).
+  $('#aboutYears').oninput = e => { const ra = PERSON.readAge(e.target.value), young = ra.ok && ageBandOf(ra.years) === 'under18', n = $('#aboutNote'); if (!n || young === !n.hidden) return;
+    n.textContent = young ? personalise({ gender: about.gender, age: 'under18' }).note || '' : ''; n.hidden = !young; };
   $('#aboutYears').onchange = e => { const ra = PERSON.readAge(e.target.value), er = $('#aboutErr'); about.years = ra.ok ? ra.years : undefined; /* 26 Dec 2026 (audit A01): completed years, never rounded */ delete about.periods; delete about.notNow;
     // The "answers needed" line is left alone here and cleared by Next: hiding it now moved the Next button up in the
     // middle of a tap on it, and the tap was lost (found by tests/e2e.cjs, 23 Dec 2026). Only the under-13 line changes here.

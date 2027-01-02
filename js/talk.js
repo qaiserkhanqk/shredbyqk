@@ -13,7 +13,8 @@
 // this file does not read membership at all (paired tests: tests/talk-paired.test.mjs).
 import { isCrisis, isDistress, CHEST, undenied, canon, plain, crisisNorm } from './muhammad-safety.js';
 import { redFlag } from './knowledge.js';
-import { bodyAlarm } from './alarm-words.js';
+import { bodyAlarm, calm } from './alarm-words.js';
+import { soundsUrgent, soundsAtRisk } from './danger-score.js';
 import { chatRoute as maternalRoute, careRoute } from './maternal-urgent.js';
 import { crisisLine, ambulanceLine } from './safety.js';
 import { painIn, isMajor } from './care.js';
@@ -39,17 +40,17 @@ const LOOSE = /\b(too much|exhausted|drowning|struggling|burn(ed|t)? ?out|bohat 
 const EVERYDAY = /\b(ate|eat(en|ing)?|food|meals?|lunch|dinner|breakfast|iftar|sehri|suhoor|biryani|roti|rice|chawal|da+l|salt|namak|sugar|cheeni|oil|ghee|sauce|spic[ey]\w*|mirch|chai|coffee|protein|calories?|carbs?|macros?|kha(ya|li|na|ne|aya|liya)?|pani|water|sets?|reps?|weights?|wazan|kg|legs?|squats?|bench|deadlifts?|pull[- ]?ups?|push[- ]?ups?|press|curls?|grip|cardio|running|ran|run|jogging|match|game|football|cricket|padel|class|workouts?|gym|session|training|exercise|warzish|shoulders?|arms|glutes|abs|steps|km|treadmill|hiit|emails?|garmi|heat|traffic)\b/i;
 const FEELING = /\b(life|everything|everyone|nobody|alone|akel\w*|cry\w*|rona|ro rah\w+|mentally|emotionally|anxi\w*|depress\w*|panic|sad|uda+s|stress\w*|tension|zindagi|sab kuch|marriage|family|all the time|every day|always|for (weeks|months)|bing\w+|purg\w*|starv\w*|to eat|(with|about) (food|eating|my (body|weight)))\b/i;
 export const isOverwhelmed = text => {
-  if (isDistress(text)) return true;
+  if (isDistress(text) || soundsAtRisk(text)) return true;
   const t = crisisNorm(text); if (!OVERWHELM.test(t)) return false;
   return OVERWHELM.test(t.replace(LOOSE, ' ')) || FEELING.test(t) || !EVERYDAY.test(t);
 };
 /** A body sign that needs a doctor now, on the words the person did not deny. The one check Talk, Chat, notes and voice share. */
-export const bodySign = text => { const u = undenied(plain(text)), c = canon(u); return CHEST.test(u) || CHEST.test(c) || redFlag(u); };
+export const bodySign = text => { if (calm(text)) return false; const u = undenied(plain(text)), c = canon(u); return CHEST.test(u) || CHEST.test(c) || redFlag(u); };
 
 /** The safety route for what the client typed, strongest first, or null. stage: 'pregnant' | 'postpartum' | null, from the app. */
 export function safetyCheck(text, o = {}) {
   const r = check0(text, o), t = String(text || '');
-  if (!bodyAlarm(undenied(plain(t))) || ['crisis', 'maternal', 'urgent-body'].includes(r?.kind)) return r;
+  const u = undenied(plain(t)); if (!(bodyAlarm(u) || (soundsUrgent(u) && (!r || r.kind === 'pain'))) || ['crisis', 'maternal', 'urgent-body'].includes(r?.kind)) return r;
   // An emergency in everyday words (js/alarm-words.js, 31 Dec 2026). Kind words for a loss or distress stay first; the ambulance line is added.
   if (!r || r.kind === 'pain') return isDistress(t) ? { kind: 'overwhelmed', alarm: true } : { kind: 'urgent-body' };
   return { ...r, alarm: true };
@@ -62,7 +63,7 @@ function check0(text, { stage = null } = {}) {
   if (bodySign(t)) return { kind: 'urgent-body' };
   if (!isDistress(t)) { const care = careRoute(t, { stage }); if (care) return care; } // a loss, or low mood after a birth: the same words as Chat
   const { hurt } = painIn(t);
-  if (hurt.length) return { kind: 'pain', areas: hurt, major: isMajor(t) };
+  if (hurt.length && !soundsAtRisk(t)) return { kind: 'pain', areas: hurt, major: isMajor(t) };
   if (isOverwhelmed(t)) return { kind: 'overwhelmed' };
   return null;
 }

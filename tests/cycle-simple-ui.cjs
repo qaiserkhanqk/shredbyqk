@@ -1,6 +1,10 @@
 // The simpler Cycle page in use (27 Dec 2026, QK: "menstrual cycle as well"), as it ships: nothing pre-opened.
 // One made-up woman: three logged cycles, then day 7 of the next. Checks that logging gained no tap and that the
 // warnings, privacy, export and delete are where they were.
+// 1 Jan 2027, changed on purpose (QK: "the page is way too long", "the inner pages of the cycle logging... simple and no
+// explanations"): logging is its own page and goes back to the front when saved; the quick answers went, because the same
+// answers now sit right below the date; explanations are out of view but still in the page; the next period, reminders and
+// situation are under "More". Warnings, the contraception banner, consent, and export and delete one tap away are unchanged.
 const { launch, fixClock } = require('./browser.cjs'), { serve, eightWeeks, WHEN, DAY } = require('../tools/simplify/lib.cjs');
 let ok = 0, bad = 0; const check = (n, v, d) => { v ? ok++ : bad++; console.log(`${v ? 'ok  ' : 'FAIL'} ${n}${v || d === undefined ? '' : `  → ${JSON.stringify(d)}`}`); };
 const day = n => new Date(+new Date(WHEN) + n * DAY).toLocaleDateString('en-CA', { timeZone: 'Asia/Dubai' });
@@ -21,7 +25,7 @@ const day = n => new Date(+new Date(WHEN) + n * DAY).toLocaleDateString('en-CA',
   check('The not-for-contraception line shows', /Don't use them for contraception/.test(await p.innerText('#cycleRoot .cy-banner')));
   // 29 Dec 2026, deliberate (QK chose this front): one line and two round buttons; the calendar and the strip wait in their folds.
   check('The front: the next period is a range, and two buttons', /expected \d+ \w+ to \d+ \w+/.test(await p.innerText('#cyTodayLine')) && await see('[data-act=logPeriod]') && await see('#cyToday [data-act=goLog]') && (await p.$$eval('#cyToday button', l => l.filter(e => e.offsetParent).length)) === 2);
-  check('Nothing else is on the front but the folds', await p.evaluate(() => [...document.querySelectorAll('#cycleRoot > *')].filter(e => e.offsetHeight).every(e => e.matches('.cy-banner, #cyToday, details, .cy-ask, #cyCompanion, #cyDoctor'))), await p.evaluate(() => [...document.querySelectorAll('#cycleRoot > *')].filter(e => e.offsetHeight).map(e => e.id || e.className)));
+  check('Nothing else is on the front but her numbers, the phases and the folds (1 Jan 2027, QK)', await p.evaluate(() => [...document.querySelectorAll('#cycleRoot > *')].filter(e => e.offsetHeight).every(e => e.matches('.cy-banner, #cyNumbers, #cyParts, #cyByPhase, #cyToday, details, .cy-ask, #cyCompanion, #cyDoctor'))), await p.evaluate(() => [...document.querySelectorAll('#cycleRoot > *')].filter(e => e.offsetHeight).map(e => e.id || e.className)));
   check('The log, history, reminders and settings are closed', !(await see('#cyLog')) && !(await see('#cyHistory')) && !(await see('#cyReminders')) && !(await see('[data-act=deleteAll]')));
   // 31 Dec 2026: "Symptoms" must show symptoms, and must not put the cursor in the date box (an iPhone opens its date wheel over the form).
   const sym0 = async on => { await p.evaluate(`(async () => { const S = await import('/js/cycle/store.js'), M = await import('/js/cycle/model.js'); const r = await S.openCycleRepo({ storage: S.indexedDbStorage(), keys: S.indexedDbKeys(), userId: localStorage.getItem('shred_cycle_uid') }); await r.update(s => { M.setCategory(s, 'pain', ${on}); }); })()`); await p.reload({ waitUntil: 'domcontentloaded', timeout: 60000 }); await load(); };
@@ -34,11 +38,9 @@ const day = n => new Date(+new Date(WHEN) + n * DAY).toLocaleDateString('en-CA',
   check('No dropdowns to open: every question shows its answers', await p.evaluate(() => { const s = [...document.querySelectorAll('#cyLog select')]; return s.length > 2 && s.every(x => x.getBoundingClientRect().width <= 1 && x.closest('label').nextElementSibling.children.length === x.options.length - 1); }));
   await p.click(`${pain} [data-cypick=severe]`); check('One tap answers', await painIs() === 'severe' && await p.getAttribute(`${pain} [data-cypick=severe]`, 'aria-pressed') === 'true');
   await p.click(`${pain} [data-cypick=severe]`); check('The same tap again clears it to not logged', await painIs() === '' && !(await p.$(`${pain} .on`)));
-  await p.click(`${pain} [data-cypick=mild]`); await p.click('#cyLog > [data-act=saveDay]'); await wait(700); check('A saved day keeps the form open', await see('#cyLog')); check('The saved answer still shows as chosen', await painIs() === 'mild' && !!(await p.$(`${pain} .on[data-cypick=mild]`)));
-  // 29 Dec 2026: the four quick answers are second buttons for the same selects.
-  check('Quick answers: pain is there, and shows what is saved', await p.getAttribute('#cyLikely [data-cylikely=pain]', 'aria-pressed') === 'true');
-  await p.click('#cyLikely [data-cylikely=pain]'); check('A quick answer taps off, and its Save goes with it', await painIs() === '' && !(await see('#cyLikely [data-act=saveDay]')));
-  await p.click('#cyLikely [data-cylikely=pain]'); check('…and on again, below too', await painIs() === 'mild' && await see('#cyLikely [data-act=saveDay]') && !!(await p.$(`${pain} .on[data-cypick=mild]`)));
+  await p.click(`${pain} [data-cypick=mild]`); await p.click('#cyLog > [data-act=saveDay]'); await wait(700); check('Saved: back on the front, with the form put away', !(await see('#cyLog')) && await see('#cyToday')); await p.click('#cyToday [data-act=goLog]'); await wait(300); check('The saved answer still shows as chosen', await painIs() === 'mild' && !!(await p.$(`${pain} .on[data-cypick=mild]`)));
+  check('No answer is offered twice on the short form', !(await see('#cyLikely')));
+  await p.click('[data-act=logBack]'); await wait(300); check('Back: the front again, and nothing is lost', await see('#cyToday') && !(await see('#cyLog')) && await painIs() === 'mild');
   // Ticking period days. "Log period" → "Pick days".
   const store = () => p.evaluate(`(async () => { const S = await import('/js/cycle/store.js'); const r = await S.openCycleRepo({ storage: S.indexedDbStorage(), keys: S.indexedDbKeys(), userId: localStorage.getItem('shred_cycle_uid') }), s = r.read(); return { p: s.periods.map(x => [x.start, x.end]), d: JSON.stringify(s.days) }; })()`), cell = n => `#cyCalendar [data-date="${day(n)}"]`, ticked = n => p.getAttribute(cell(n), 'aria-checked');
   const before = await store();
@@ -54,7 +56,7 @@ const day = n => new Date(+new Date(WHEN) + n * DAY).toLocaleDateString('en-CA',
   await p.click(cell(-4)); await p.click(cell(-2)); await p.click('[data-act=tickSave]'); await wait(700); const after = await store();
   check('Save: that period is a day shorter, nothing else moved', after.p.at(-1)[1] === day(-3) && JSON.stringify(after.p.slice(0, -1)) === JSON.stringify(before.p.slice(0, -1)) && after.d === before.d, after);
   await p.click(`#cyCalendar [data-date="${day(-6)}"]`); await wait(300); await p.click('#cyCalDay [data-act=calEdit]'); await wait(300);
-  check('Calendar: change a day opens the form on that day', await see('#cyDate') && (await p.inputValue('#cyDate')) === day(-6));
+  check('Calendar: change a day opens the form on that day', await see('#cyDate') && (await p.inputValue('#cyDate')) === day(-6)); await p.click('[data-act=logBack]'); await wait(300);
   // Rows of dots, day numbers and the one-page report (QK, 29 Dec 2026).
   check('Your cycles: a row of dots each, with words for the marks', (await p.$$('#cyCycles .cy-cyc')).length >= 2 && /Period\s*Today\s*Other days/.test(await p.innerText('#cyCycles')));
   check('The calendar numbers her cycle days, never a day to come', await p.evaluate(t => { const l = [...document.querySelectorAll('#cyCalendar [data-date]')]; return l.some(e => e.querySelector('.cy-cal-nth')) && l.every(e => e.dataset.date <= t || !e.querySelector('.cy-cal-nth')); }, day(0)));
@@ -69,8 +71,9 @@ const day = n => new Date(+new Date(WHEN) + n * DAY).toLocaleDateString('en-CA',
   check('Hide topics: the two tiles and the pregnancy form go', !(await tiles()).some(t => t === 'trying' || t === 'pregnant') && !(await p.$('#cyPregStart')));
   check('Hide topics: "not for contraception" stays', /Don't use them for contraception\./.test(await p.innerText('.cy-banner')));
   await p.uncheck('#cyHideTopics'); await wait(600); check('…and comes back', (await tiles()).includes('pregnant'));
-  await p.click('#cyNextBox > summary'); await wait(150); check('The estimate, its limits and "Why this estimate?" are one tap away', /Yours may come earlier or later/.test(await p.innerText('#cyEstimate')));
-  check('The calendar and the grid are in "Calendar and history", and a blank day is still unknown', /Blank means not logged/.test(await p.innerText('#cyCalendar')) && await see('#cyGrid')); await p.click('#cyMoreBox > summary'); await wait(150); check('Nothing was dropped', (await Promise.all(['#cyHistory', '#cyGlance', '#cyReminders', '#cyWearable', '#cyYourCycle', '#cySituation', '#cyStage', '#cyStrip'].map(see))).every(Boolean));
+  await p.click('#cyRest > summary'); await wait(150); await p.click('#cyNextBox > summary'); await wait(150); check('The estimate is a range, and says it can come earlier or later', /\d+ \w+ – \d+ \w+/.test(await p.innerText('#cyEstimate')) && /earlier or later/.test(await p.innerText('#cyNextBox')));
+  check('The calendar says it is not for contraception, and the grid is there', /Not for contraception/.test(await p.innerText('#cyCalendar')) && await see('#cyGrid')); await p.click('#cyMoreBox > summary'); await wait(150); check('Nothing was dropped', (await Promise.all(['#cyHistory', '#cyReminders', '#cyYourCycle', '#cySituation', '#cyStage', '#cyStrip'].map(see))).every(Boolean) && await p.evaluate(() => ['#cyGlance', '#cyWearable'].every(q => document.querySelector(q))));
+  await p.click('#cyLearnBox > summary'); await wait(150); check('When to see a doctor is in view there', await see('#cyLearn_doctor') && !(await see('#cyLearn_parts')));
   check('Nothing runs past the edge', await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
   await p.click('[data-act=logPeriod]'); await p.click('#cyTodayBtn'); await wait(700); check('Period started today: Log period, then one tap', /Day 1|ended/.test(await p.innerText('#cyToday')), await p.innerText('#cyToday'));
   check('no page errors', !errs.length, errs); console.log(`\n${ok} passed, ${bad} failed`); await b.close(); process.exit(bad ? 1 : 0);

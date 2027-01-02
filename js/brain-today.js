@@ -12,13 +12,16 @@
 //   bodyLoad (js/bodyload.js: { days: { key: { s, l, m } } }, the daily Body stress score, phone only) }.
 // (S.brain belongs to the Brain games.) Runs fully on the phone: no AI or third-party calls, for anyone, including under-18s.
 // Pure; tests/daybrain.test.mjs.
-import { healthFlagsOf } from './health-profile.js';
+import { nameFoods } from './food-names.js'; // foods this member may have (1 Jan 2027)
+import { phoneFlagsOf } from './health-profile.js';
 import { gather, prefsOf } from './brain-signals.js';
 import { RULES, RULE, SETTINGS, RANK, CAP, TIER, test, applies } from './brain-rules.js';
 import { findPatterns, forecast, dayTable, SUPPORT_TEXT, SUPPORT_TEXT_RUN } from './brain-patterns.js';
 import { addDays } from './health.js';
 import * as BO from './brain-outcomes.js';
 import * as BL from './bodyload.js';
+import { EARLY, earlyFor } from './early-signal.js';
+import { launchFlag } from './launch-flags.js';
 import { forCoach } from './decision.js';
 import { todayKey } from './opportunity.js';
 import { activityGate } from './activity-gate.js';
@@ -68,8 +71,10 @@ const KIND_ORDER = ['support', 'plan', 'forecast', 'doctor', 'mind', 'habit', 'p
 // A fluid limit the person entered, or a declared kidney or heart condition (or blood-pressure medicine): heat never
 // asks them to drink more; it points to their own limit (QK intelligence brief I04: preserve fluid restrictions).
 function fluidText(S, setting, value) {
+  if (setting === 'food' && value === 'vitamin-d') { const l = nameFoods(S, [['eggs', 'egg'], ['oily fish', 'fish']], 'and'); return l ? `Vitamin D foods: ${l}, plus some daylight` : 'Some daylight today, for vitamin D'; }
+  if (setting === 'food' && value === 'b12') { const l = nameFoods(S, [['eggs', 'egg'], ['dairy', 'dairy'], ['meat', 'meat'], ['fish', 'fish']]); return l ? `B12 foods: ${l}` : 'Foods with added vitamin B12 that suit you'; }
   if (setting !== 'recovery' || value !== 'fluids') return null;
-  const p = S?.profile || {}, f = healthFlagsOf(S); // the one shared reader (js/health-profile.js, 23 Dec 2026)
+  const p = S?.profile || {}, f = phoneFlagsOf(S); // the one shared reader (js/health-profile.js, 23 Dec 2026)
   if (p.fluidLimit || f.has('bpMeds') || f.has('bp') || f.has('kidney') || f.has('heart')) return 'Keep to the fluid amount your doctor gave you, even in the heat. Train in the cooler part of the day instead';
   return null;
 }
@@ -151,6 +156,18 @@ export function decideToday(S, opts = {}) {
     }
   }
 
+  // The early signal (js/early-signal.js): worked out last, so it can only ever add an offer. Quiet while the illness rule
+  // speaks, when today is already lighter, and for a few days after an answer.
+  const EARLY_ID = 'recovery.early-signal', asked = st.earlyAsked;
+  const rested = asked && asked < day && asked > addDays(day, -EARLY.quietDays);
+  if (launchFlag('earlySignal') && !rested && !fired.some(r => r.ill) && !changes.some(c => !c.undone && c.offer !== EARLY_ID && dir(c.setting, c.value) < 0)) {
+    const e = earlyFor(S, { sig, ctx, today: day });
+    if (e.on) { sig.early = { key: 'early', area: 'recovery', label: 'Night signs off your normal', value: e.signs.length, unit: 'of 3', at: day, source: 'your watch', say: 'two nights running off your normal', private: true }; fired = [...fired, RULE[EARLY_ID]]; }
+  }
+  const earlyOn = fired.some(r => r.id === EARLY_ID);
+  // One offer a day: it waits for the check-in's and the cycle's own offer, and the body stress offer waits for it.
+  const earlyWaits = r => (r.id === EARLY_ID && (opts.cycle?.offerElsewhere === true || fired.some(x => x.id === 'recovery.checkin-offer') || Object.keys(chosen).some(k => k !== r.id))) || (r.id === 'recovery.body-stress-run' && earlyOn);
+
   // Cards: support first, the plan card, the heads-up, then the rules' own cards (doctor lines before tips). Max 3.
   const cards = [];
   if (sig.moodLow14) cards.push({ kind: 'support', id: 'mind.support', text: sig.moodLow14.by === 'run' ? SUPPORT_TEXT_RUN : SUPPORT_TEXT });
@@ -164,13 +181,13 @@ export function decideToday(S, opts = {}) {
   // offer, or she already answered it there, the cramps offer card here stands down. opts.cycle.offerElsewhere is one
   // boolean set by the app's cycle provider; no cycle data.
   // 23 Dec 2026 (journey 04): it also stands down when the check-in offer is today's choice, or she answered any choice today.
-  const elsewhere = r => r.id === 'cycle.period-cramps' && (opts.cycle?.offerElsewhere === true || fired.some(x => x.id === 'recovery.checkin-offer') || Object.keys(chosen).some(k => k !== r.id));
+  const elsewhere = r => r.id === 'cycle.period-cramps' && (opts.cycle?.offerElsewhere === true || earlyOn || fired.some(x => x.id === 'recovery.checkin-offer') || Object.keys(chosen).some(k => k !== r.id));
   // The diet-phase offer is the last in line: any other offer today, shown or answered, and it waits (one question a day).
   const trimWaits = r => r.id === 'trend.phase-trim' && (opts.cycle?.offerElsewhere === true || fired.some(x => x.id !== r.id && x.card?.offer) || Object.keys(chosen).some(k => k !== r.id));
   // 23 Dec 2026 (acceptance journey 04): while a restriction has exercise off (doctor, exertional symptoms, fever, an
   // unchecked rehab warning), no card offers a session, easier or otherwise.
   const gateOff = (() => { try { return (opts.gate || activityGate(S, { now })).exercise === false; } catch { return false; } })();
-  const ruleCards = fired.filter(r => r.card && !(r.card.offer && (chosen[r.id] || hold || elsewhere(r) || trimWaits(r) || gateOff))).map(r => ({ ...r.card, id: r.id, tier: r.tier, dna: r.area === 'dna' }));
+  const ruleCards = fired.filter(r => r.card && !(r.card.offer && (chosen[r.id] || hold || elsewhere(r) || trimWaits(r) || earlyWaits(r) || gateOff))).map(r => ({ ...r.card, id: r.id, tier: r.tier, dna: r.area === 'dna' }));
   for (const p of pats?.items || []) if (p.kind === 'skin') ruleCards.push({ kind: 'pattern', id: `pattern.${p.id}`, tier: TIER.low, text: `Pattern noticed: ${p.text.replace(/^./, c => c.toLowerCase())}` });
   ruleCards.sort((a, b) => a.tier - b.tier || KIND_ORDER.indexOf(a.kind) - KIND_ORDER.indexOf(b.kind) || a.dna - b.dna);
   for (const c of ruleCards) if (!cards.some(x => x.id === c.id) && !(hold && c.tier > TIER.recovery)) cards.push(c);
@@ -209,7 +226,7 @@ const SELF_SOURCES = new Set(['your check-in', 'your one-tap answer']);
 export const selfReported = (rule, sig) => (rule.why || []).length > 0 && (rule.why || []).every(k => sig[k] && SELF_SOURCES.has(sig[k].source));
 const WORKOUT_SETTINGS = new Set(['intensity', 'volume']);
 /** What "Review an easier option" applies, per offer card: today only, the same lighter session the energy card uses. */
-export const OFFER_EASIER = Object.freeze({ 'trend.phase-trim': Object.freeze({ volume: 'less' }), 'cycle.period-cramps': Object.freeze({ intensity: 'lighter', volume: 'less' }), 'recovery.body-stress-run': Object.freeze({ intensity: 'lighter' }) });
+export const OFFER_EASIER = Object.freeze({ 'trend.phase-trim': Object.freeze({ volume: 'less' }), 'cycle.period-cramps': Object.freeze({ intensity: 'lighter', volume: 'less' }), 'recovery.body-stress-run': Object.freeze({ intensity: 'lighter' }), 'recovery.early-signal': Object.freeze({ intensity: 'lighter' }) });
 /**
  * Her answer to an offer card: 'keep' | 'easier' | 'skip'. Stored for TODAY only (local day key), so it expires at local
  * midnight. Nothing changes without this tap. Keep and Skip just dismiss the card for today.
@@ -219,6 +236,7 @@ export function chooseOffer(S, day, id, choice) {
   const st = state(S);
   for (const k of Object.keys(st.offers)) if (k < day) delete st.offers[k];
   (st.offers[day] ||= {})[id] = choice;
+  if (id === 'recovery.early-signal') st.earlyAsked = day;
   if (id === 'trend.phase-trim') { if (choice === 'keep') st.trimKept = day; else delete st.trimKept; }
   return true;
 }
@@ -226,6 +244,7 @@ export function chooseOffer(S, day, id, choice) {
 export function undoOffer(S, day, id) {
   const st = state(S), o = st.offers[day];
   if (!o?.[id]) return false;
+  if (id === 'recovery.early-signal') delete st.earlyAsked;
   delete o[id]; if (!Object.keys(o).length) delete st.offers[day];
   return true;
 }

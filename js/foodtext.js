@@ -90,6 +90,7 @@ const PLAIN_WATER = /(^|,|\band\b|\baur\b|\bwith\b)\s*(?:(?:an?|some|one|two|thr
 import { skeleton, exact, near, rawLev } from './fuzzy.js';
 import { hindiToRoman } from './translit.js';
 import { chatter } from './everyday.js';
+import { notFood } from './not-food.js';
 export { skeleton };
 /** Words the meal reader already understands that aren't food names (fillers, numbers, containers, sizes): the voice
  *  clean-up (js/voicefood.js) never "corrects" these into a dish. */
@@ -356,7 +357,7 @@ const SPOON_G = u => (/^t(ea|sp)/i.test(u) ? 4.5 : /^(table|tbsp)/i.test(u) ? 13
 const FAT_TYPE = w => (/ghee/i.test(w) ? 'ghee' : /butter|makk?han/i.test(w) ? 'butter' : 'oil');
 // Sugar said by the spoon with a drink ("2 cups chai, 1 chammach cheeni"): per cup or in total is asked, never
 // guessed, and the sugar said replaces the recipe's own once it is settled (js/foodsugar.js, 23 Dec 2026).
-export function parseMeal(text) { const said = String(text || '').replace(PLAIN_WATER, '$1 '); return !said.replace(/[\s,.]+/g, '') && String(text || '').trim() ? { items: [], unknown: [String(text).trim()] } : withSugar(said === String(text || '') ? text : said, parseMealSaid); }
+export function parseMeal(text) { if (notFood(text)) return { items: [], unknown: [String(text).trim()], body: true }; const said = String(text || '').replace(PLAIN_WATER, '$1 '); return !said.replace(/[\s,.]+/g, '') && String(text || '').trim() ? { items: [], unknown: [String(text).trim()] } : withSugar(said === String(text || '') ? text : said, parseMealSaid); }
 function parseMealSaid(text) {
   // Typed or pasted in Hindi script ("मैंने एक प्लेट निहारी खाई", QK's phone 2026-11-30): read as Roman Urdu, like the mic.
   if (/[\u0900-\u097F]/.test(text || '')) text = hindiToRoman(text);
@@ -602,6 +603,7 @@ const REMOVE_FILLER = /\b(the|wala|wali|walay|from|today|aaj|my|log|list|woh|wo|
 /** null, or { items, add } : what to take out ("take out sweet lassi", "sweet lassi hata do"), and, for a correction
  *  ("I didn't eat beef keema, I ate chicken keema", "beef keema nahi, chicken keema khaya"), what to log instead. */
 export function removeRequest(text) {
+  if (notFood(text)) return null;
   const t = String(text || '');
   if (!REMOVE.test(t) && !/\bnot\b|\bnahi\b|\bnahin\b/i.test(t)) return null;
   // Split into clauses; the one with the "remove / didn't / nahi" words is taken out, the others are added.

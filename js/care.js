@@ -16,6 +16,7 @@
 import { eatenEntries } from './fooddays.js'; // the one list of food eaten (26 Dec 2026, audit J11)
 import { followUpDue } from './bloodread.js';
 import { returnHold } from './motivate.js';
+import { pageNights } from './daily-inputs.js';
 
 const DAY = 864e5;
 const dayStart = t => { const d = new Date(t); d.setHours(0, 0, 0, 0); return d.getTime(); };
@@ -124,7 +125,7 @@ const REHAB_AREA = { Shoulder: 'shoulder', Knee: 'knee', 'Lower back': 'back', H
 export function activeRehabArea(S, areaOf) { const a = S.rehab?.active && (areaOf ? areaOf(S.rehab.active.cond) : S.rehab.active.area); return a ? REHAB_AREA[a] || null : null; }
 
 function nightsShort(S, now) {
-  const by = new Map((S.readiness || []).filter(r => +r.sleepH > 0).map(r => [dayKey(r.at), +r.sleepH]));
+  const by = new Map([...(S.readiness || []).filter(r => +r.sleepH > 0).map(r => [dayKey(r.at), +r.sleepH]), ...pageNights(S, { now }).map(x => [x.day, x.h])]);
   const today = dayStart(now), keys = [0, 1, 2].map(i => dayKey(today - i * DAY)), keysY = [1, 2, 3].map(i => dayKey(today - i * DAY));
   const run = ks => ks.every(k => by.has(k) && by.get(k) < 6);
   return run(keys) ? keys : run(keysY) ? keysY : null;

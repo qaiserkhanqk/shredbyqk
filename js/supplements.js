@@ -1,3 +1,5 @@
+import { allergyOpen } from './allergy-ask.js';
+import { ALLERGENS } from './signup-draft.js';
 import { lifeStage as lifeStageOf } from './lifestage.js';
 import { healthFlagsOf, CONDITIONS, FOOD_DETAILS } from './health-profile.js';
 import * as HP from './health-profile.js'; // cycleConditions: see js/nutrition-conditions.js
@@ -223,6 +225,7 @@ export function excludedTags(c = {}) {
 const proteinFoods = no => [['eggs', 'egg'], ['chicken', 'chicken'], ['fish', 'fish'], ['daal', null], ['yoghurt', 'dairy'], ['chickpeas', null]].filter(([, t]) => !t || !no.has(t)).filter(([n]) => n !== 'fish' || no.has('chicken') || no.has('egg')).slice(0, 4).map(([n]) => n).join(', ');
 /** The protein powder that fits, or null when none the app knows does. */
 function proteinName(c, f, no) {
+  if (c.allergyOpen && !no.has('dairy')) return 'Protein powder (pea)'; // no allergy answer yet (1 Jan 2027)
   const soy = !no.has('soy'), plant = soy ? 'pea or soy' : 'pea';
   if (no.has('dairy')) return `Protein powder (${plant})`;
   return f.has('veg') ? `Protein powder (${plant}, or whey if you take dairy)` : 'Whey protein';
@@ -277,13 +280,13 @@ export function guide(c = {}) {
   { const d = items.find(i => i.id === 'vitd'); if (d && dHave) d.noAdd = true; else if (d && dLab) Object.assign(d, { askFirst: true, withheld: 'lab', why: dLab.sentence }); }
   // Omega-3: only when the log shows little fish.
   const algae = f.has('veg') || no.has('fish');
-  if (((c.loggedDays || 0) < 5) || (c.fishDays || 0) < 2 || algae) add('omega3', algae ? 'Algae oil (EPA + DHA)' : 'Fish oil (EPA + DHA)', '500 mg to 1 g of EPA + DHA a day', 'With food.',
+  if (((c.loggedDays || 0) < 5) || (c.fishDays || 0) < 2 || algae) add('omega3', algae || c.allergyOpen ? 'Algae oil (EPA + DHA)' : 'Fish oil (EPA + DHA)', '500 mg to 1 g of EPA + DHA a day', 'With food.',
     algae ? 'You don\'t eat fish. Algae oil gives the same omega-3 fats.' : (c.loggedDays || 0) < 5 ? 'Unless you eat oily fish twice a week. Two fish meals a week cover this without a supplement.' : `Your food log shows fish on ${c.fishDays || 0} of the last 14 days. Two fish meals a week would cover this without a supplement.`,
     'moderate', 'If you take blood-thinning medicine, ask your doctor first.');
   // Protein powder: only when food is short. The type follows what she eats (26 Dec 2026, audit J04).
   const powder = proteinName(c, f, no);
   if (powder && c.proteinTarget && c.proteinAvg != null && c.proteinAvg < 0.8 * c.proteinTarget) add('protein', powder, `One 25–30 g serving a day (you are about ${Math.round(c.proteinTarget - c.proteinAvg)} g short)`, 'After training or with breakfast.',
-    `You average ${Math.round(c.proteinAvg)} g of protein against a target of ${Math.round(c.proteinTarget)} g. Food first: ${proteinFoods(no)}. A shake fills the gap.`, 'strong');
+    `You average ${Math.round(c.proteinAvg)} g of protein against a target of ${Math.round(c.proteinTarget)} g. Food first: ${proteinFoods(c.allergyOpen ? new Set([...no, ...ALLERGEN_TAGS()]) : no)}. A shake fills the gap.`, 'strong');
   else if (powder && c.proteinTarget && c.proteinAvg == null && ['muscle', 'recomp', 'lose', 'strength', 'athlete', 'power'].includes(c.goal)) add('protein', powder, 'One 25–30 g serving, on days food falls short', 'After training or with breakfast.',
     `Your target is ${Math.round(c.proteinTarget)} g of protein a day. Food first; a shake helps on the days you can't reach it.`, 'strong');
   // Caffeine before training (tea or coffee counts).
@@ -706,7 +709,7 @@ export function exclusionsOf(S = {}) {
 export function contextOf(S = {}, { cycleStatus = null } = {}) {
   const p = S.profile || {}, preg = S.beauty?.skin?.routine?.answers?.preg, exclude = exclusionsOf(S), flags = declaredFlags(S, cycleStatus);
   if (!['all', 'nobeef', 'whitemeat'].includes(exclude.diet) && !flags.includes('veg')) flags.push('veg');
-  return { age: +p.age || null, flags, exclude, cycleStatus: cycleStatus || null, mine: S.food?.supp?.mine || [], coached: !!S.cloud?.coach,
+  return { age: +p.age || null, flags, exclude, allergyOpen: allergyOpen(S.food), cycleStatus: cycleStatus || null, mine: S.food?.supp?.mine || [], coached: !!S.cloud?.coach,
     // Explicit "none of these" for conditions and medicines; nothing ticked is NOT the same (13 Dec 2026 review).
     // 26 Dec 2026 (audit J03): an older saved "none" beside a declared medicine or condition is not an answer.
     confirmedNone: answerState(S) === 'none',
@@ -716,7 +719,7 @@ export function contextOf(S = {}, { cycleStatus = null } = {}) {
     // 25 Dec 2026 (Digital Twin brief 07.03 and 07.04). prescribed: which supplements the member's own medicine words
     // name (ids only, never the words). allergies: foods the member cannot have. renalReview: a kidney result on file
     // that needs a doctor's view first. labs: the saved result Food and Bloods both read (absent when not loaded).
-    prescribed: prescribedIn(p.meds), allergies: exclude.avoid,
+    prescribed: prescribedIn(HP.medsWords(S)), allergies: exclude.avoid,
     renalReview: !!p.renalReview || !!renalReviewOf(S),
     ...(Array.isArray(S.longevity?.bloods) ? { labs: { vitd: getBloodsSignals(S).find(x => x.id === 'vitd') || null } } : {}) };
 }
@@ -756,8 +759,9 @@ export function restrictedBy(c = {}) {
 }
 /** A card's food lines without anything she can't have or doesn't eat. A line naming one such food is left out whole. */
 const FOOD_WORDS = { dairy: /milk|yoghurt|paneer/i, egg: /\begg/i, fish: /fish|salmon|sardine|mackerel|rohu/i, nuts: /walnut|almond|\bnuts\b/i, meat: /\bmeat\b/i, chicken: /chicken/i, gluten: /bread|cereal|whole grain/i };
+const ALLERGEN_TAGS = () => ALLERGENS.map(([k]) => k); // no allergy answer yet: none of the common ones is named (1 Jan 2027)
 function foodsFor(list, c) {
-  const no = excludedTags(c), ok = list.filter(l => !Object.entries(FOOD_WORDS).some(([t, re]) => no.has(t) && re.test(l)));
+  const no = new Set([...excludedTags(c), ...(c.allergyOpen ? ALLERGEN_TAGS() : [])]), ok = list.filter(l => !Object.entries(FOOD_WORDS).some(([t, re]) => no.has(t) && re.test(l)));
   return ok.length ? ok : ['Ask a dietitian which foods fit what you can and can\'t have.'];
 }
 /**
@@ -774,7 +778,7 @@ export function fromBloods(signals = [], c = {}) {
     const urgent = s.band === 'urgent', red = urgent ? 'urgent' : RED[id] || (s.hormone ? 'hormone' : null);
     if (red) {
       if (normalOf(s) && red !== 'urgent') continue;
-      out.push({ id: `${id}:${s.date}`, marker: id, name: s.name, kind: 'doctor', food: urgent ? [] : RED_FOOD[id] || [], supplement: null, doctor: true,
+      out.push({ id: `${id}:${s.date}`, marker: id, name: s.name, kind: 'doctor', food: urgent || !RED_FOOD[id] ? [] : foodsFor(RED_FOOD[id], c), supplement: null, doctor: true,
         line: kid && !urgent ? 'Under 18: food first. Ask a parent and your doctor before any supplement.' : RED_LINE[red], retestAt: null, why: `${s.name} ${s.value} ${s.unit || ''} on ${s.date}`.trim() });
       continue;
     }

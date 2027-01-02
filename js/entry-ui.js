@@ -16,6 +16,7 @@ import * as FA from './firstaction.js';
 import { rehabRecordAt } from './evidence.js';
 import { careDue, todayEntry } from './mood.js';
 import { isCrisis, isDistress } from './muhammad-safety.js';
+import { soundsAtRisk } from './danger-score.js';
 import { urgentToday } from './urgent-note.js';
 import { launchFlag } from './launch-flags.js';
 // 18 Dec 2026 (R2): the entryLinks launch switch (docs/launch/flags.md). Off: links open the app normally, no
@@ -219,7 +220,7 @@ function distressNow(S, now = Date.now()) {
   try {
     if (careDue(S, now)) return true;
     const t = todayEntry(S.moodLog, now);
-    if (t && (t.mood <= 1 || (t.note && (isCrisis(t.note) || isDistress(t.note))))) return true;
+    if (t && (t.mood <= 1 || (t.note && (isCrisis(t.note) || isDistress(t.note) || soundsAtRisk(t.note))))) return true;
     if (urgentToday(S, now)) return true; // any note today that sounded unsafe: workout, weekly, worry, journal, food box (M1)
   } catch {}
   return false;

@@ -42,6 +42,13 @@ export function lastScan(S) {
 export function dueAt(S) { const l = lastScan(S); return l ? l.at + SCAN_EVERY_DAYS * DAY : 0; }
 export const isDue = (S, now = Date.now()) => now >= dueAt(S);
 
+/* One reminder for the whole scan (One Scan, 1 Jan 2027), never one for each part. It counts from the last whole scan or the
+ * last Biomechanics Scan, whichever is later. A whole scan counts even when the moves were left out or skipped, so nobody
+ * whose moves are held is asked again and again. The moves keep their own date (isDue). */
+export const wholeDueAt = S => Math.max(dueAt(S), S.bioScan?.fullAt ? S.bioScan.fullAt + SCAN_EVERY_DAYS * DAY : 0);
+export const isWholeDue = (S, now = Date.now()) => now >= wholeDueAt(S);
+export function markWhole(S, now = Date.now()) { const b = ensure(S); b.fullAt = now; delete b.homeLaterAt; }
+
 /**
  * Show the gym reminder now? Only when the scan is due, after the person has logged a set in this session, once per
  * session, and not after SKIP_LIMIT "Later" taps in this cycle (the count resets when the next cycle starts).

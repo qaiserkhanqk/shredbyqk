@@ -138,6 +138,16 @@ export function sleepByWakeDay(S, { now = Date.now() } = {}) {
   }
   return { recorded, reported, dropped, days };
 }
+/** Nights typed on the Sleep page (S.sleepLog), for readers that list the check-ins themselves (1 Jan 2027: they missed
+ *  these). A copy of the device's own night is left
+ *  out: some of these readers write for a coach. gaps: only days whose check-in has no hours, so a day is never counted twice. → [{ day, at, h, fix }] */
+export function pageNights(S, { now = Date.now(), gaps = true } = {}) {
+  const has = new Set((S?.readiness || []).filter(r => +r?.sleepH > 0).map(r => localDay(+r.at))), today = localDay(now);
+  return Object.entries(S?.sleepLog?.nights || {}).filter(([d, r]) => DAY_RE.test(d) && d <= today && +r?.sleepH > 0 && +r.sleepH <= SLEEP_H_MAX && +r.at <= now + FUTURE_SLACK_MS && !isDeviceCopy(r, null) && !(gaps && has.has(d)))
+    .map(([day, r]) => ({ day, at: Date.parse(`${day}T12:00:00`), h: +r.sleepH, fix: !!sleepFixOf(r) }));
+}
+/** Last night's hours from the Sleep page, or null: the check-in and today's readiness use them instead of asking again. */
+export const typedNight = (S, now = Date.now()) => pageNights(S, { now }).find(x => x.day === localDay(now))?.h ?? null;
 /** Resolved sleep over the last `days` wake days (today included): { avg (2 decimals) | null, n, rows }. The one reader
  *  for averages elsewhere (recovery score, weekly report, coach signals, Mind patterns, Longevity regularity). */
 export function sleepRecent(S, { now = Date.now(), days = 7 } = {}) {

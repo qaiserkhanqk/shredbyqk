@@ -40,6 +40,9 @@ export const OPTIONS = Object.freeze([
   { id: 'unsure', group: 'unsure', label: 'I\'m unsure' },
   { id: 'none', group: 'none', label: 'None of these' },
 ]);
+/** The simple sign-up (QK, 1 Jan 2027): the same answers, by the same ids, in one or two words and two groups. */
+export const SHORT = Object.freeze({ regular: 'Regular', irregular: 'Irregular', noPeriods: 'No periods', trying: 'Trying to conceive', pregnant: 'Pregnant', postpartum: 'Recovering after birth', breastfeeding: 'Breastfeeding or pumping', perimenopause: 'Perimenopause', menopause: 'Menopause', unsure: 'Not sure', none: 'None of these' });
+export const SHORT_GROUPS = Object.freeze([['Periods', ['regular', 'irregular', 'noPeriods']], ['Right now', ['trying', 'pregnant', 'postpartum', 'breastfeeding', 'perimenopause', 'menopause']], ['', ['unsure', 'none']]]);
 export const PATTERNS = Object.freeze(['regular', 'irregular', 'noPeriods']);
 export const STAGE_IDS = Object.freeze(['trying', 'pregnant', 'postpartum', 'breastfeeding', 'perimenopause', 'menopause', 'postmenopause']);
 const OPTION_IDS = OPTIONS.map(o => o.id);

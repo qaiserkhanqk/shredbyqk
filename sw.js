@@ -2,7 +2,7 @@
 // 22 Dec 2026 (docs/roadmap/reliability.md): app code is served from the installed build; a new build is fetched
 // whole in the background and takes over when the page says it is safe (was network-first, which downloaded the app
 // again on every open and could mix old and new files). Models and audio are cache-first (large, rarely change).
-const CACHE = 'shred-qk-v352';
+const CACHE = 'shred-qk-v353';
 const SHELL = [
   'js/build.js', 'js/launch-flags.js', // one build ID and the launch switches (R2, 18 Dec 2026)
   'js/studio-shell.js', // QK Studio preview gate (20 Dec 2026). css/studio.css, fonts/inter and img/studio are not
@@ -89,7 +89,7 @@ const SHELL = [
   'js/ownerpreview-personas.js',
   'js/assess.js',
   'js/assist-i18n.js',
-  'js/assist.js', 'js/unwell-words.js', 'js/alarm-words.js', 'js/knowledge-match.js', 'js/knowledge-more.js',
+  'js/assist.js', 'js/unwell-words.js', 'js/alarm-words.js', 'js/alarm-signs.js', 'js/knowledge-match.js', 'js/knowledge-more.js',
   'js/assist-own.js',
   'js/athletes.js',
   'js/barcode.js',
@@ -107,11 +107,11 @@ const SHELL = [
   'js/care.js',
   'js/chatbot.js',
   'js/muhammad-knowledge.js',
-  'js/muhammad-safety.js', 'js/chat-feelings.js', 'js/name-line.js', 'js/follow-view.js',
+  'js/muhammad-safety.js', 'js/danger-score.js', 'js/danger-weights.js', 'js/chat-feelings.js', 'js/name-line.js', 'js/follow-view.js',
   'js/chatui.js',
   'js/chat-outbox.js',
   'js/trip.js',
-  'js/past-meal.js',
+  'js/past-meal.js', 'js/journal.js',
   'js/twin-proposals.js',
   'js/twin-memory.js',
   'js/classes.js',
@@ -134,7 +134,7 @@ const SHELL = [
   'js/combine/ui.js',
   'js/combine/flow.js',
   'js/compat-check.js',
-  'js/cycle/adjust.js', 'js/cycle/ahead.js', 'js/cycle/calendar.js', 'js/cycle/glance.js', 'js/cycle/restore.js', 'js/cycle/overview-ui.js',
+  'js/cycle/adjust.js', 'js/cycle/ahead.js', 'js/cycle/calendar.js', 'js/cycle/glance.js', 'js/cycle/numbers.js', 'js/cycle/byphase.js', 'js/cycle/phase-labels.js', 'js/cycle/phase-training.js', 'js/cycle/pregnancy-heart.js', 'js/cycle/restore.js', 'js/cycle/overview-ui.js',
   'js/cycle/asks.js',
   'js/cycle/checkins.js',
   'js/cycle/comfort.js',
@@ -170,7 +170,7 @@ const SHELL = [
   'js/dash.js',
   'js/demo.js',
   'js/detect.js',
-  'js/diagnostics.js', 'js/clip-mark.js', 'js/clip-mark-ui.js', 'js/two-check.js',
+  'js/diagnostics.js', 'js/clip-mark.js', 'js/clip-scan.js', 'js/clip-mark-ui.js', 'js/two-check.js',
   'js/dietplan.js',
   'js/dietvoice.js',
   'js/done-ui.js',
@@ -201,7 +201,7 @@ const SHELL = [
   'js/foodplus-ui.js',
   'js/recipe-reader.js', 'js/recipe-ref.js', 'js/recipe-outcome.js', 'js/weekplan.js', 'js/ig-flags.js', 'js/ig-store.js', 'js/ig-ui.js', // QK brief 02 (25 Dec 2026)
   'js/foodweek.js',
-  'js/foodboard.js', 'js/foodboard-ui.js', // goal, week grid, one page per number, 30-day squares (29 Dec 2026)
+  'js/foodviews.js', 'js/supptoday.js', 'js/supptoday-ui.js', 'js/log-next.js', 'js/foodboard.js', 'js/foodboard-ui.js', // goal, week grid, one page per number, 30-day squares (29 Dec 2026)
   'js/foodquick.js',
   'js/foodrank.js',
   'js/formscore.js',
@@ -213,7 +213,7 @@ const SHELL = [
   'js/micros-ui.js',
   'js/micros.js',
   'js/coach-food.js',
-  'js/foodtext.js', 'js/foodsugar.js', 'js/foodfix.js', // 23 Dec 2026: sugar question and spoken corrections (cache number left for the merge)
+  'js/foodtext.js', 'js/not-food.js', 'js/foodsugar.js', 'js/foodfix.js', // 23 Dec 2026: sugar question and spoken corrections (cache number left for the merge)
   'js/frequency.js',
   'js/fuzzy.js',
   'js/fx.js',
@@ -241,7 +241,7 @@ const SHELL = [
   'js/opportunity.js', // canonical opportunities: confirmed misses only (17 Dec 2026)
   'js/changed-ui.js', // "Something changed?" on the Today card (17 Dec 2026)
   'js/todaycard.js',
-  'js/evidence.js', 'js/wins.js', 'js/acts.js', 'js/winstory.js', 'js/winstory-ui.js', 'js/homecard.js', 'js/periods.js', 'js/scoresync.js', 'js/season.js', 'js/boardstate.js', 'js/awards.js', 'js/usage.js', 'js/cohort.js', 'js/feedback-ui.js',
+  'js/evidence.js', 'js/wins.js', 'js/acts.js', 'js/activities-ui.js', 'js/winstory.js', 'js/winstory-ui.js', 'js/homecard.js', 'js/periods.js', 'js/scoresync.js', 'js/season.js', 'js/boardstate.js', 'js/awards.js', 'js/usage.js', 'js/cohort.js', 'js/feedback-ui.js',
   'js/combine/dropjump.js',
   'js/learn.js',
   'js/learn-ui.js',
@@ -323,7 +323,7 @@ const SHELL = [
   'js/move-contract.js',
   'js/pair-session.js',
   'js/plan-ledger.js',
-  'js/community/api.js', 'js/community/budget.js', 'js/community/challenge.js', 'js/community/change-review.js', 'js/community/club-accept.js', 'js/community/club-coach.js', 'js/community/club-ui.js', 'js/community/club.js', 'js/community/comeback.js', 'js/community/flags.js', 'js/community/goal.js', 'js/community/life-event.js', 'js/community/local-updates.js', 'js/community/plan-test.js', 'js/community/simplify.js', // 25 Dec 2026: community (brief 03); fetched only when a community switch is on
+  'js/community/api.js', 'js/community/budget.js', 'js/community/challenge.js', 'js/community/change-review.js', 'js/community/club-accept.js', 'js/community/club-coach.js', 'js/community/club-ui.js', 'js/community/club.js', 'js/community/comeback.js', 'js/community/friends.js', 'js/community/friends-ui.js', 'js/community/friends-moderate.js', 'js/community/photo-check.js', 'js/community/photo-model.js', 'js/community/flags.js', 'js/community/goal.js', 'js/community/life-event.js', 'js/community/local-updates.js', 'js/community/plan-test.js', 'js/community/simplify.js', // 25 Dec 2026: community (brief 03); fetched only when a community switch is on
   'js/decision.js', 'js/decision-ui.js', 'js/twin-coord.js', 'js/twin-consent.js', 'js/twin-adapters.js', 'js/twin-home.js', 'js/twin-fresh.js', 'js/twin-whatif.js', 'js/maternal-urgent.js', // 23 Dec 2026: one dated decision; the 45 → 20 minute sheet (master brief §06)
   'js/move-ui.js', 'js/skeleton3d.js', 'js/live-skeleton.js', 'js/live-skeleton-flags.js', 'js/live-skeleton-gl.js', 'js/live-skeleton-ui.js', 'js/live-skeleton-native.js', 'js/live-skeleton-replay.js', 'js/muscles3d.js', 'js/anatomy-4d.js', 'js/anatomy-viewer.js', 'js/anatomy-viewer-ui.js', 'js/gut.js', 'js/organs.js', 'js/organs3d.js', 'js/bowl.js', 'js/bowl-ui.js', 'js/gutguide.js', 'js/gutguide-ui.js', 'js/fooddepth.js', 'js/foodcam-ui.js', 'js/portion.js', 'js/replay-pose.js',
   'js/coach-move.js',
@@ -347,12 +347,12 @@ const SHELL = [
   'js/brain-patterns.js',
   'js/brain-today.js',
   'js/brain-outcomes.js',
-  'js/bodyload.js',
+  'js/bodyload.js', 'js/early-signal.js',
   'js/bodyload-ui.js',
   'js/mind-adapt.js',
   'js/cycle-care.js', 'js/cycle-care-ui.js', 'js/one-reason.js', 'js/coach-context.js', 'js/brain-hooks.js',
   'js/trainload.js', 'js/corework.js',
-  'js/train-guard.js', 'js/loadone.js', 'js/run-guard.js', 'js/train-learn.js',
+  'js/train-guard.js', 'js/loadone.js', 'js/workouts.js', 'js/run-guard.js', 'js/train-learn.js',
   'js/suppcheck-ui.js',
   'js/beauty/focus.js',
   'js/suppcheck.js',
@@ -409,6 +409,7 @@ const SHELL = [
   'js/lg-history.js',
   'js/fit-ui-parts.js',
   'js/lg-lead.js',
+  'js/steps.js', 'js/allergy-ask.js', 'js/food-names.js', 'js/hair-foods.js', 'js/food-answer.js', 'js/mind-hub.js', 'js/train-scores.js', 'js/cycle/dial.js', 'js/cycle/plain.js', 'js/cycle/settings-text.js',
   'js/lg-month.js',
   'js/organ-results.js',
   'js/organ-list-ui.js',
@@ -546,7 +547,7 @@ const SHELL = [
   'js/squad.js',
   'js/store.js',
   'js/sportscenes.js',
-  'js/studio-home-model.js', 'js/studio-home.js', // Studio pages (20 Dec 2026): loaded only when Studio is on; css/studio-home.css is not pre-cached
+  'js/studio-home-model.js', 'js/studio-home.js', 'js/homeboard.js', 'js/appboard.js', // Studio pages (20 Dec 2026): loaded only when Studio is on; css/studio-home.css is not pre-cached
   'js/studio-lines.js',
   'js/studio.js',
   'js/sukoon.js',

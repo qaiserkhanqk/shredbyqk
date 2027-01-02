@@ -7,6 +7,7 @@
 // Pure functions, tested in tests/learn.test.mjs and tests/brief-replay-1212.test.mjs.
 import { eatenEntries } from './fooddays.js'; // the one list of food eaten (26 Dec 2026, audit J11)
 import { e1rm } from './progression.js';
+import { pageNights } from './daily-inputs.js';
 import { realGames, checkKey } from './alertness.js'; // 26 Dec 2026: played games only; alertness checks compared like with like
 
 const DAY = 864e5;
@@ -40,7 +41,7 @@ export function monthSummary(S, mk) {
   for (const s of sets) { const v = e1rm(s.kg, s.reps); if (v && v > (lifts[s.ex] || 0)) lifts[s.ex] = Math.round(v * 2) / 2; }
   const top = Object.fromEntries(Object.entries(lifts).sort((a, b) => b[1] - a[1]).slice(0, 6));
   const ws = weightsOf(S).filter(w => inM(w.at));
-  const rs = (S.readiness || []).filter(r => inM(r.at)), hrs = rs.map(r => +r.sleepH).filter(h => h > 0);
+  const rs = (S.readiness || []).filter(r => inM(r.at)), hrs = [...rs.map(r => +r.sleepH), ...pageNights(S).filter(x => inM(x.at)).map(x => x.h)].filter(h => h > 0);
   const rough = rs.filter(r => r.feel === 'rough' || (r.sleepQ ?? 0) >= 6 || (r.fatigue ?? 0) >= 6).length;
   const stress = rs.map(r => r.stress).filter(v => v > 0);
   const games = realGames(S.brain?.games).filter(g => inM(g.at) && g.score != null), brain = {};

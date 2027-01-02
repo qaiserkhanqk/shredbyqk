@@ -4,6 +4,8 @@ import * as B from './foodboard.js';
 import * as NOCAL from './nocal.js';
 import { t as tr } from './food-ur.js';
 import { openTo } from './pages.js';
+import { targetOn } from './food-target.js';
+import { dayKey } from './foodplus.js';
 
 const $ = q => document.querySelector(q);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -15,7 +17,7 @@ const opts = () => ({ now: Date.now(), burn: X.burn(), rehab: X.rehab(), ramadan
 const cal = id => (id === 'kcal' || id === 'burn' ? ' kc' : '');
 const say = (id, v) => (v == null ? '–' : id === 'weight' ? kgText(v) : id === 'water' ? `${Math.round(v * 100) / 100} L` : id === 'kcal' || id === 'burn' ? `${n0(v)} kcal` : `${n0(v)} g`);
 const day = (t, o) => new Date(t).toLocaleDateString('en-GB', o);
-const seriesOf = (id, r) => B.series(S(), id, r, { ...opts(), waterGoal: X.waterGoal(), fibreGoal: X.fibreGoal(), noOver: X.noOver });
+const seriesOf = (id, r) => B.series(S(), id, r, { ...opts(), waterGoal: X.waterGoal(), fibreGoal: X.fibreGoal(), noOver: X.noOver, burnAt: X.burnAt });
 
 /* ---------- the week grid ---------- */
 function gridHTML() {
@@ -29,6 +31,16 @@ function gridHTML() {
   const words = (r, c) => `${day(Date.parse(c.key + 'T12:00'), { weekday: 'long' })} ${c.state === 'none' ? 'nothing logged' : c.v == null ? 'not fully logged' : `${n0(c.v)}${c.state === 'today' ? ' so far' : ''}`}`;
   return `<div class="fb-grid"><div class="fb-row fb-days" aria-hidden="true"><span></span><span class="fb-cells">${g.keys.map((k, i) => `<em class="${i === 6 ? 'on' : ''}">${day(Date.parse(k + 'T12:00'), { weekday: 'narrow' })}</em>`).join('')}</span><span></span></div>
     ${g.rows.map(r => `<button type="button" class="fb-row${cal(r.id)}" data-num="${r.id}" aria-label="${esc(`${r.label}${r.target ? `, target ${n0(r.target)} ${r.unit}` : ''}. ${r.cells.map(c => words(r, c)).join(', ')}`)}"><span class="small">${tr(r.label)}</span><span class="fb-cells${r.target ? ' aim' : ''}">${r.cells.map(cell).join('')}</span><span class="data small">${r.target ? n0(r.target) : ''}</span></button>`).join('')}</div>`;
+}
+
+/* ---------- this week's targets, a column a day (1 Jan 2027) ---------- */
+function programHTML() {
+  const now = Date.now(), s = S(); if (!B.shown(s, 'kcal') || NOCAL.on(s) || B.eatingHistory(s)) return '';
+  const mon = new Date(now); mon.setHours(12, 0, 0, 0); mon.setDate(mon.getDate() - (mon.getDay() + 6) % 7);
+  const days = Array.from({ length: 7 }, (_, i) => { const d = new Date(mon); d.setDate(d.getDate() + i); return { at: +d, t: targetOn(s, dayKey(+d), now), on: dayKey(+d) === dayKey(now) }; });
+  if (days.some(d => !(d.t?.kcal > 0) || d.t.trackOnly)) return ''; // nothing to aim at: no chart
+  const parts = [['protein', 'P', 4], ['fat', 'F', 9], ['carbs', 'C', 4]].filter(([k]) => B.shown(s, k) && days.every(d => d.t[k] != null));
+  return `<div class="fb-prog">${days.map(d => `<div class="fb-pday${d.on ? ' on' : ''}" role="img" aria-label="${esc(`${day(d.at, { weekday: 'long' })}: ${n0(d.t.kcal)} kcal${parts.map(([k]) => `, ${k} ${n0(d.t[k])} g`).join('')}`)}"><b class="num">${n0(d.t.kcal)}</b>${parts.map(([k, l, f]) => `<i class="${k}" style="flex-grow:${Math.max(1, Math.round(d.t[k] * f))}">${n0(d.t[k])} ${l}</i>`).join('')}<em>${day(d.at, { weekday: 'narrow' })}</em></div>`).join('')}</div>`;
 }
 
 /* ---------- one chart ---------- */
@@ -72,6 +84,7 @@ function detailHTML() {
     <div class="seg wrange fb-range" role="group" aria-label="Range">${rs.map(r => `<button type="button" data-range="${r.id}" class="${r.id === range ? 'on' : ''}" aria-pressed="${r.id === range}">${r.label}</button>`).join('')}</div>
     ${pic || `<p class="muted small" style="margin:0">${open === 'weight' ? (s.startAt && s.sinceStart != null ? 'Fewer than two weigh-ins here.' : 'Your graph starts with your second weigh-in.') : 'Nothing to show yet.'}</p>`}
     ${line ? `<p class="muted small" id="numLine" style="margin:0">${line}</p>` : ''}
+    ${open === 'burn' ? X.burnNote?.() || '' : ''}
     ${top.length ? `<div class="stack-s" id="numTop"><span class="eyebrow">Top foods</span>${top.map(f => `<div class="fb-food"><span class="row small"><span>${esc(f.name)}</span><span class="data">${f.pct}%</span></span><i class="vt-track" aria-hidden="true"><b style="width:${f.pct}%"></b></i></div>`).join('')}</div>` : ''}`;
 }
 function drawDetail() { const h = detailHTML(), box = $('#numBody'), pg = $('#numPage'); if (!box) return; if (!h) { box.innerHTML = ''; pg.open = false; return; } $('#numTitle').textContent = tr(B.metric(open).label); box.innerHTML = h; }
@@ -122,7 +135,7 @@ const put = (id, h) => { const e = $(id); if (!e) return; if (e.innerHTML !== h)
 export function renderBoard() {
   if (!X) return;
   const sq = squaresHTML();
-  put('#foodGoal', goalRowHTML()); put('#foodGrid', gridHTML()); put('#foodTrend', tilesHTML()); put('#foodHabits', sq); put('#foodShow', showHTML());
+  put('#foodGoal', goalRowHTML()); put('#foodProgram', programHTML()); put('#foodGrid', gridHTML()); put('#foodTrend', tilesHTML()); put('#foodHabits', sq); put('#foodShow', showHTML());
   if ($('#numPage')?.open) drawDetail();
   if ($('#goalPage')?.open && (!draft || B.goalView(S(), null, opts()).lock)) { draft = null; drawGoal(); } // a health answer given meanwhile closes the controls
 }

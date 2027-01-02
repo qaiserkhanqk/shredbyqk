@@ -136,7 +136,7 @@ const BAD = /\baccura|validat|diagnos|\btreat|\bcure|unlock|elevate|revolutionis
 
     // 5. A day the app cannot read: no numbers at all, never a small misleading one.
     await seed('unread'); await openFood();
-    await p.click('#foodMicros > summary'); await settle(); await p.click('#micAll > summary'); await settle(); // 23 Dec 2026: the other eleven rows are under this fold now
+    await p.click('#foodMicros > summary'); await settle(); await p.evaluate(() => { document.querySelector('#micAll').open = true; }); await settle(); // 23 Dec 2026: the other eleven rows are under this fold now. 2 Jan 2027: opened, not toggled: the fold can already be open.
     R = await rows();
     check('a databank recipe and a packaged food: every row says "not in our data", no bars', R.length === 19 && R.every(r => r.state === 'gap' && /not in our data/.test(r.text) && !r.bar && !/\d (mg|µg)/.test(r.text)), R.filter(r => r.state !== 'gap'));
     check('…and both foods are named as not read', /cover about 0% of what you logged/.test(await text('#micShare')) && /databank thali, crisps/i.test(await text('#micShare')), await text('#micShare'));

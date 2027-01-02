@@ -106,11 +106,14 @@ export const isMinor = profile => profile?.ageBand === 'under18' || (+profile?.a
 const label = (q, v) => QUESTIONS.find(x => x.id === q)?.options.find(o => o.id === v)?.label || 'not answered';
 const card = (id, title, text, level, source, why, extra = {}) => ({ id, title, text, level, source, why, ...extra });
 export const BIOTIN_WARNING = 'Biotin can change the results of some blood tests, including a heart test and thyroid tests. If you take biotin or a hair, skin and nails supplement, tell your doctor and the lab before any blood test.';
+/** name: js/hair-foods.js foodWords, the foods this member may be told about. Without it every food is named, so the page must pass it. */
+export const everyFood = (l, join = 'or') => { const w = l.map(([x]) => x); return w.length < 2 ? w[0] || '' : `${w.slice(0, -1).join(', ')} ${join} ${w.at(-1)}`; };
+const cap = s => (s ? s[0].toUpperCase() + s.slice(1) : '');
 /**
  * Cards for this person, ordered by evidence level (E.rank).
  * ctx: { region, minor, lowFood } (lowFood: the food log shows much less than their targets most days)
  */
-export function plan(profile = {}, { region = null, minor = false, lowFood = false } = {}) {
+export function plan(profile = {}, { region = null, minor = false, lowFood = false, name = everyFood } = {}) {
   const has = (q, o) => P.has(profile, q, o), losing = has('concerns', 'shedding') || has('concerns', 'thinning');
   const c = [];
   const oily = profile.scalp === 'oily', curly = ['curly', 'coily'].includes(profile.type);
@@ -130,9 +133,9 @@ export function plan(profile = {}, { region = null, minor = false, lowFood = fal
   const trigger = ['stress', 'illness', 'birth', 'weightLoss', 'medicine'].filter(k => has('recent', k));
   if (trigger.length) c.push(card('trigger', 'Shedding a few months after a big change', 'In general, extra shedding can start about 3 months after a stressful time, an illness or operation, giving birth, quick weight loss or a change of medicine. For many people it settles over several months. This page cannot tell why your hair is shedding; a doctor can. Do not stop or change a medicine without asking your doctor.', 'strong', `${SRC.badTE}; ${SRC.aadShed}`, 'You ticked a big change in the last 6 months. This is general information, not a reason for your hair.'));
   if (profile.diet === 'cutting' || has('recent', 'weightLoss') || lowFood) c.push(card('eatEnough', 'Eat enough, every day', minor ? 'Eat regular meals, with some protein at each one. Very low-calorie or low-protein eating is linked with more shedding.' : 'Very low-calorie or low-protein diets are linked with more shedding. Aim for protein at every meal and lose weight slowly, if that is your goal.', 'moderate', `${SRC.aadShed}; ${SRC.micro}`, lowFood ? 'Your food log shows much less than your targets on most days.' : 'You said you are eating much less or lost weight quickly.'));
-  if (losing || ['veg', 'vegan'].includes(profile.diet)) c.push(card('ironFood', 'Iron-rich food', `${profile.diet === 'vegan' ? 'Lentils, chickpeas, beans, tofu and leafy greens.' : profile.diet === 'veg' ? 'Eggs, lentils, chickpeas, beans and leafy greens.' : 'Red meat, chicken, fish, eggs, lentils, chickpeas, beans and leafy greens.'} Have lemon, tomato or fruit with lentils and greens, and keep tea and coffee away from meals: tea lowers the iron you take up.`, 'moderate', `${SRC.iron}; ${SRC.ironTea}`, losing ? 'In studies of women, low iron stores are linked with hair shedding.' : 'Vegetarian and vegan diets need a little more care with iron.'));
-  const dFood = profile.diet === 'vegan' ? 'Fortified plant milks and cereals' : profile.diet === 'veg' ? 'Eggs and fortified milk' : 'Oily fish, eggs and fortified milk'; // 31 Dec 2026: fits the diet they told us
-  if (region === 'gulf' || losing) c.push(card('vitD', 'Vitamin D', region === 'gulf' ? `Low vitamin D is very common in the UAE despite the sun. ${dFood} help; ask your doctor whether to test it. Studies linking vitamin D and hair are mixed.` : `${dFood} have vitamin D. Ask your doctor whether to test it. Studies linking vitamin D and hair are mixed.`, 'moderate', SRC.vitD, region === 'gulf' ? 'In one study of women in Al Ain, 2 in 3 had low vitamin D.' : 'You mentioned shedding or thinning.'));
+  if (losing || ['veg', 'vegan'].includes(profile.diet)) c.push(card('ironFood', 'Iron-rich food', `${cap(name([...(profile.diet === 'vegan' ? [] : profile.diet === 'veg' ? [['eggs', 'egg']] : [['red meat', 'meat'], ['chicken', 'chicken'], ['fish', 'fish'], ['eggs', 'egg']]), ['lentils'], ['chickpeas'], ['beans'], ...(profile.diet === 'vegan' ? [['tofu', 'soy']] : []), ['leafy greens']], 'and'))}. Have lemon, tomato or fruit with lentils and greens, and keep tea and coffee away from meals: tea lowers the iron you take up.`, 'moderate', `${SRC.iron}; ${SRC.ironTea}`, losing ? 'In studies of women, low iron stores are linked with hair shedding.' : 'Vegetarian and vegan diets need a little more care with iron.'));
+  const dFood = cap(name(profile.diet === 'vegan' ? [['fortified soya drink', 'soy'], ['fortified oat drink', 'gluten'], ['fortified cereals', 'gluten']] : [...(profile.diet === 'veg' ? [] : [['oily fish', 'fish']]), ['eggs', 'egg'], ['fortified milk', 'dairy']], 'and')); // 31 Dec 2026: fits the diet they told us; 1 Jan 2027: and their allergies
+  if (region === 'gulf' || losing) c.push(card('vitD', 'Vitamin D', region === 'gulf' ? `Low vitamin D is very common in the UAE despite the sun. ${dFood ? `${dFood} can help. ` : ''}Ask your doctor whether to test it. Studies linking vitamin D and hair are mixed.` : `${dFood ? `${dFood}: foods with vitamin D. ` : ''}Ask your doctor whether to test it. Studies linking vitamin D and hair are mixed.`, 'moderate', SRC.vitD, region === 'gulf' ? 'In one study of women in Al Ain, 2 in 3 had low vitamin D.' : 'You mentioned shedding or thinning.'));
   if (losing && !minor) {
     c.push(card('supplements', 'Supplements: test first', 'Iron, vitamin D and zinc tablets have not been shown to help hair unless a blood test shows you are low, and too much iron can harm you. Ask your doctor for a test before taking any. Medicines for thinning hair are a question for a pharmacist or doctor, not this app.', 'ifLow', SRC.micro, 'You mentioned shedding or thinning.'));
     c.push(card('biotin', 'Biotin', `Biotin has not been shown to help hair unless you are low in it, which is rare. ${BIOTIN_WARNING}`, 'ifLow', SRC.biotin, 'Biotin is in most hair supplements, so you may already be taking it.', { warning: BIOTIN_WARNING }));
@@ -160,9 +163,9 @@ export const FOODS = Object.freeze([
   { dish: 'milk_glass', name: 'Milk (check the label for added vitamin D)', why: ['protein', 'vitD'] },
 ]);
 /** Foods to suggest, given the diet and which dishes exist in the app's food list. */
-export function foods(profile = {}, hasDish = () => true) {
+export function foods(profile = {}, hasDish = () => true, fits = () => true) { // fits: js/hair-foods.js dishFits, the member's allergies and diet
   const meat = /gosht|qeema|fish/, egg = /egg|omelette/, dairy = /dahi|milk/;
-  return FOODS.filter(f => hasDish(f.dish)).filter(f => profile.diet === 'vegan' ? !meat.test(f.dish) && !egg.test(f.dish) && !dairy.test(f.dish) : profile.diet === 'veg' ? !meat.test(f.dish) : true);
+  return FOODS.filter(f => hasDish(f.dish) && fits(f.dish)).filter(f => profile.diet === 'vegan' ? !meat.test(f.dish) && !egg.test(f.dish) && !dairy.test(f.dish) : profile.diet === 'veg' ? !meat.test(f.dish) : true);
 }
 /** A day logged fully enough to judge (13 Dec 2026 review, skin-genetics.md P1 hair): not marked "I didn't log everything",
  *  and food from at least two different meals. A single snack is a partial day: unknown, never "ate too little". */

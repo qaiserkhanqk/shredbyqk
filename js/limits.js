@@ -39,3 +39,18 @@ export function limitLine(profile) {
   // 23 Dec 2026 (merge): the session also works around the areas js/train-guard.js maps (neck, thigh, shin, ankle and foot).
   return (painKeysFor(a).length || areaKeys(a).length) ? `Workouts skip moves that load your ${a.toLowerCase()}.` : `No set list of moves to skip for ${a.toLowerCase()} yet: tap "This hurts" on any exercise.`;
 }
+
+/**
+ * "It no longer hurts" (the chip in Me, or "Better" on the weekly question). 1 Jan 2027: only profile.pain was cleared, so the
+ * same area said at sign-up (limitation, injuryArea) kept its moves out for good. Takes back every answer about this area.
+ * A running rehab plan still protects it (js/train-guard.js painAreas). Nothing is written as "no limits".
+ */
+export function clearPain(profile, key, now = Date.now()) {
+  if (!profile || !key) return;
+  const about = a => areaKeys(a).includes(key) || painKeysFor(a).includes(key);
+  profile.pain = (profile.pain || []).filter(k => k !== key); profile.painCleared = { ...(profile.painCleared || {}), [key]: now };
+  delete profile.painSince?.[key]; delete profile.painSame?.[key];
+  const lim = profile.limitation; if (lim && about(typeof lim === 'object' && !Array.isArray(lim) ? lim.area : lim)) delete profile.limitation;
+  if (profile.injuryArea && about(profile.injuryArea)) delete profile.injuryArea;
+  const left = (profile.painFromLimit || []).filter(k => k !== key); if (left.length) profile.painFromLimit = left; else delete profile.painFromLimit;
+}

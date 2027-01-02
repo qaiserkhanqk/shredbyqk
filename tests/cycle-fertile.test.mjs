@@ -4,7 +4,7 @@ import * as M from '../js/cycle/model.js';
 import * as CS from '../js/cycle/status.js';
 import { fertileDays, fertileOn, fertileRanges, partToday, cycleParts, changedOn, FERTILE, FERTILE_NOTE } from '../js/cycle/fertile.js';
 import { learnTopics, LEARN_SOURCES } from '../js/cycle/learn.js';
-import { calendarHTML, cyclesHTML, fertileLineHTML, learnHTML } from '../js/cycle/overview-ui.js';
+import { calendarHTML, cyclesHTML, fertileLineHTML, learnHTML, phasesHTML } from '../js/cycle/overview-ui.js';
 import { monthGrid, dayDetail } from '../js/cycle/calendar.js';
 import { cycleRows } from '../js/cycle/glance.js';
 import { clinicianSummary, reportPage } from '../js/cycle/summary.js';
@@ -77,6 +77,15 @@ ok(all.find(t => t.id === 'doctor').open === true, 'when to see a doctor is neve
 for (const o of [{ hormonal: true }, { midlife: true }]) { const x = learnTopics({ adult: true, ...o }), d = text(x.find(t => t.id === 'doctor')); ok(!/No period for 3 months|shorter than/.test(d) && /Bleeding between periods/.test(d), 'no wrong alarm; the bleeding signs stay'); ok(!x.some(t => t.id === 'fertile')); }
 ok(/Hormonal contraception changes this/.test(text(learnTopics({ adult: true, hormonal: true }))));
 ok(!/unlock|elevate|revolution|game.changer|safe day|guarantee|cure/i.test(text(all)));
-{ const h = learnHTML({ adult: true, own: { period: 5 } }, { fertile: f, today: T }); ok(/id="cyParts"/.test(h) && /(\(today\)|Today: possibly fertile)/.test(h) && h.includes(FERTILE_NOTE) && !/https?:/.test(h), 'four parts, today marked, no sources on the page'); }
-ok(!/cyParts/.test(learnHTML({ adult: true }, { fertile: null, today: T })), 'nothing estimated: no picture');
+// The four phases in one strip, near the top of the page (QK, 1 Jan 2027). It moved out of "About the menstrual cycle": drawn once.
+{ const h = phasesHTML(f, { period: 5, today: T }); ok(/id="cyParts"/.test(h) && /Estimate/.test(h) && /(\(today\)|Today: possibly fertile)/.test(h) && h.includes(FERTILE_NOTE) && !/https?:|hormone|oestrogen|progesterone/i.test(h), 'four phases, today marked, called an estimate, no hormone drawn as hers'); }
+ok(!/cyParts/.test(learnHTML({ adult: true, own: { period: 5 } })), 'not drawn a second time');
+eq(phasesHTML(null, { today: T }), '', 'nothing estimated: no strip');
+{ // Every day of a cycle: exactly one thing said about today, and a possible day never reads as before or after ovulation.
+  for (let d = 0; d < 28; d++) { const day = addDays(f.current.start, d), h = phasesHTML(f, { period: 5, today: day, bleeding: d < 5 }), at = h.match(/<b>([^<]*) \(today\)/)?.[1], maybe = /Today: possibly fertile/.test(h);
+    ok(!!at !== maybe, `day ${d + 1}`); if (fertileOn(day, [f.current]) === 'possible' && d >= 5) ok(maybe, `day ${d + 1} is only possible`); } }
+// Hidden wherever the estimate is: contraception with hormones, pregnancy, after a birth, perimenopause, PMOS, irregular, few cycles, late, hidden estimates, hidden topics.
+for (const c of ['pill', 'implant', 'hormonalIud', 'other']) eq(phasesHTML(run(woman(REG, { contraception: c, affects: ['none'] })), { period: 5, today: T }), '', c);
+for (const a of ['pregnant', 'breastfeeding', 'recentBaby', 'perimenopause', 'pmos']) eq(phasesHTML(run(woman(REG, { contraception: 'no', affects: [a] })), { period: 5, today: T }), '', a);
+for (const x of [run(woman([ago(120), ago(80), ago(56), ago(10)])), run(woman([ago(33), ago(5)])), run(woman([ago(124), ago(96), ago(68), ago(40)])), run(s, { hide: true }), run(s, { adult: false }), run(s, { elsewhere: true }), run(s, { cst: CS.withoutTopics(CS.statusFor(s, T)) })]) eq(phasesHTML(x, { period: 5, today: T }), '');
 console.log(`cycle-fertile: ${n} passed`);

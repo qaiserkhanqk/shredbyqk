@@ -4,7 +4,7 @@
 // What it uses, and nothing else: a logged start, a logged end (never an assumed one: an open period shows its first day
 // only), and the range of js/cycle/predict.js, from today onwards as the calendar draws it.
 // What it never shows: the days between are left plain, with no colour, word or mark. They are not "safe" days, not a
-// fertile window, not an ovulation day and not a phase. This line must not become something used for contraception or
+// fertile window, not an ovulation day and not a phase. (The four estimated phases have their own strip, overview-ui.js phasesHTML.) This line must not become something used for contraception or
 // for timing a pregnancy.
 import { diffDays, human } from './dates.js';
 

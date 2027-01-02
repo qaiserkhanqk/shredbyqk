@@ -2,7 +2,7 @@
 // personal thresholds change the verdict for bodies the textbook numbers would misjudge.
 // Run: node tests/bodymap.test.mjs
 import { BodyMapDemo, BODYMAP_SECS, squatPose, AVG_BODY } from '../js/demo.js';
-import { analyseBodyMap, personalFor, explainBodyMap, fitLines } from '../js/bodymap.js';
+import { analyseBodyMap, personalFor, explainBodyMap, fitLines, mergeBodyMap } from '../js/bodymap.js';
 import { EXERCISES, RepEngine } from '../js/exercises.js';
 import { Smoother, bestSide } from '../js/angles.js';
 
@@ -104,5 +104,26 @@ const pats = [...new Set(Object.values(EXERCISES).map((_, i) => Object.keys(EXER
 const none = pats.filter(k => !personalFor(k, b));
 check('every pattern gets personal limits except fly and crunch', none.sort().join() === 'fly,torsoCurl', none.join());
 check('setup sheet explains what changed, in words', fitLines('rdl', b).some(l => /hamstrings/.test(l)) && fitLines('press', b).some(l => /overhead reach/.test(l)));
+
+// 1 Jan 2027: a tracker that is losing the person can draw them upside down (shoulders below hips, legs still standing). Saved joint points of 53 side-on gym
+// films, one person each, have 58 such groups of pictures. The hinge was then saved as 3 degrees, and every deadlift was told "go lower".
+const upside = px => px.map((p, i) => (i < 23 ? { ...p, y: 2 * (px[23].y + px[24].y) / 2 - p.y } : p));
+const scan = (B, flip) => { const d = new BodyMapDemo(B), f = []; for (let t = 0; t <= BODYMAP_SECS * 1000; t += 1000 / 30) { const px = d.frame(t).map(p => ({ ...p })); f.push({ t, px: flip(t / 1000) ? upside(px) : px }); } return analyseBodyMap(f); };
+const body = (await import('../js/demo.js')).DEMO_BODY, during = (...w) => t => w.some(([x, y]) => t >= x && t < y), never = () => false;
+const plain = scan(body, never), still = scan(body, during([1, 1.4])), one = scan(body, during([23.5, 23.9])), both = scan(body, during([23.5, 23.9], [27.5, 27.9]));
+check('upside down while standing: the hinge is the real one', still.ok && still.hingeMin === plain.hingeMin, `${plain.hingeMin} → ${still.hingeMin}`);
+check('upside down in one hinge: the other one is used', one.ok && Math.abs(one.hingeMin - plain.hingeMin) <= 1, `${plain.hingeMin} → ${one.hingeMin}`);
+check('upside down in both hinges: not measured, never a made-up number', both.ok && both.hingeMin == null, both.hingeMin);
+const dl = personalFor('rdl', both); check('not measured: deadlift and leg raise keep the normal limits', dl.hingeDepth === undefined && dl.downT === undefined && personalFor('legRaise', both).legRaise === undefined && !explainBodyMap(both).some(x => /amstring/.test(x.title)), JSON.stringify(dl));
+const bendy = scan({ ...body, hingeDeg: 118 }, never); check('a very supple person is still measured', bendy.hingeMin >= 30 && bendy.hingeMin < 50, bendy.hingeMin);
+const saved = { ...plain, hingeMin: 3 }; check('an impossible hinge saved earlier sets nothing either', personalFor('rdl', saved).hingeDepth === undefined && personalFor('legRaise', saved).legRaise === undefined && !explainBodyMap(saved).some(x => /amstring/.test(x.title)) && !fitLines('rdl', saved).some(l => /hamstring/.test(l)));
+check('and a new scan does not carry it over', mergeBodyMap({ ...plain, hingeMin: undefined }, saved).hingeMin == null && mergeBodyMap({ ...plain, hingeMin: undefined }, plain).hingeMin === plain.hingeMin);
+const sq = scan(body, during([7.5, 7.9], [11.5, 11.9])); check('upside down at the bottom of two squats: lean and ankles stay the real ones', sq.ok && Math.abs(sq.leanAtDepth - plain.leanAtDepth) <= 5 && Math.abs(sq.shinAtDepth - plain.shinAtDepth) <= 3 && Math.abs(sq.kneeMin - plain.kneeMin) <= 5, JSON.stringify([plain, sq].map(x => [x.reps, x.kneeMin, x.leanAtDepth, x.shinAtDepth])));
+const leaned = (bad => { const d = new BodyMapDemo(body), f = []; for (let t = 0; t <= BODYMAP_SECS * 1000; t += 1000 / 30) { let px = d.frame(t).map(p => ({ ...p })); const s = t / 1000, h = px[24];
+  if (s > 1 && s < 2.4) { const a = 42 * Math.PI / 180 * Math.sin(Math.PI * (s - 1) / 1.4), c = Math.cos(a), q = Math.sin(a), hy = h.y, hx = h.x; px = px.map((p, i) => (i < 23 ? { ...p, x: hx + (p.x - hx) * c - (p.y - hy) * q, y: hy + (p.x - hx) * q + (p.y - hy) * c } : p)); }
+  f.push({ t, px: bad(s) ? upside(px) : px }); } return analyseBodyMap(f).hingeMin ?? null; });
+check('both hinges spoiled and only a small lean left: not measured, not "tight hamstrings"', leaned(during([23.5, 23.9], [27.5, 27.9])) === null && Math.abs(leaned(never) - plain.hingeMin) <= 2, `${leaned(during([23.5, 23.9], [27.5, 27.9]))}, ${leaned(never)}`);
+const kicked = scan(body, never), legs = (() => { const d = new BodyMapDemo(body), f = []; for (let t = 0; t <= BODYMAP_SECS * 1000; t += 1000 / 30) { const px = d.frame(t).map(p => ({ ...p })), s = t / 1000; if ((s >= 7.5 && s < 7.8) || (s >= 11.5 && s < 11.8)) for (const i of [27, 28, 29, 30, 31, 32]) px[i].y = px[i % 2 ? 25 : 26].y - 120; f.push({ t, px }); } return analyseBodyMap(f); })();
+check('feet drawn above the knees: not a squat depth', legs.ok && Math.abs(legs.kneeMin - kicked.kneeMin) <= 5 && Math.abs(legs.shinAtDepth - kicked.shinAtDepth) <= 3, JSON.stringify([legs.kneeMin, legs.shinAtDepth]));
 
 console.log(fails ? `${fails} FAILED` : 'ALL PASS'); process.exit(fails ? 1 : 0);

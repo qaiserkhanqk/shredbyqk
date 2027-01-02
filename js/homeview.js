@@ -42,6 +42,14 @@ export function quickLine(q = {}, choice = {}) {
   return q.line;
 }
 
+/** Training's card on a rest day (QK, 1 Jan 2027: simple, "just write rest day"). One heading, one line: the next workout and
+ *  its day, or, after a low check-in, the reason, which used to be replaced by the next workout. Starting stays open: a
+ *  rest day never blocks a workout. Safety holds are not rest steps and never come here. */
+export function restCard(step = {}, { name = '', day = null } = {}) {
+  return { ...step, kind: 'restTrain', title: step.recover ? 'Rest day' : step.title || 'Rest day', cta: 'Train anyway', secondary: 'Calm now',
+    sub: step.recover ? 'Your check-in says rest today.' : name ? `Next: ${name}${day ? `, ${day}` : ''}.` : '' };
+}
+
 /** "Your next session is <day>": only a weekday the client's own plan lists, after today, within a week. */
 export function nextPlannedDay(days = [], weekday = 0, name = d => ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'][d]) {
   const set = new Set((days || []).filter(d => Number.isInteger(d) && d >= 0 && d <= 6));

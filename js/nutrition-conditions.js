@@ -34,18 +34,9 @@ export const LABELS = Object.freeze({
   hypoMeds: 'a medicine that can cause low blood sugar', warfarin: 'warfarin', levothyroxine: 'levothyroxine', bpMeds: 'blood-pressure medicine',
 });
 
-// Medicines recognised in the member's own words (S.profile.meds). Recognising one only ever adds caution.
+// Medicines recognised in the member's own words (S.profile.meds and the Joints reminders). Recognising one only ever adds caution.
 // bpMedsK: blood-pressure medicines that can raise potassium (ACE inhibitors, ARBs, spironolactone; ESC 2024).
-const MED_WORDS = Object.freeze({
-  insulin: /\b(insulin|lantus|glargine|basaglar|toujeo|tresiba|degludec|levemir|detemir|novorapid|novomix|humalog|humulin|mixtard|actrapid|insulatard|ryzodeg|apidra|fiasp)\b/i,
-  sulfonylurea: /\b(sulph?onylureas?|gliclazide|diamicron|glimepiride|amaryl|getryl|glibenclamide|glyburide|daonil|glipizide|minidiab|repaglinide|nateglinide)\b/i,
-  warfarin: /\b(warfarin|coumadin|marevan|acenocoumarol|sintrom)\b/i,
-  levothyroxine: /\b(levothyroxine|l-?thyroxine|thyroxine|eltroxin|synthroid|euthyrox|thyronorm|thyrox)\b/i,
-  bpMedsK: /\b(lisinopril|ramipril|enalapril|perindopril|captopril|losartan|valsartan|telmisartan|candesartan|irbesartan|olmesartan|spironolactone|eplerenone|amiloride)\b/i,
-  bpMeds: /\b(amlodipine|nifedipine|lisinopril|ramipril|enalapril|perindopril|captopril|losartan|valsartan|telmisartan|candesartan|irbesartan|olmesartan|spironolactone|eplerenone|amiloride|hydrochlorothiazide|indapamide|chlorthalidone|bisoprolol|atenolol|metoprolol|carvedilol|nebivolol|blood ?pressure (tablet|medicine|medication)s?)\b/i,
-  diabetesMeds: /\b(metformin|glucophage|sitagliptin|januvia|vildagliptin|galvus|empagliflozin|jardiance|dapagliflozin|forxiga|semaglutide|ozempic|rybelsus|liraglutide|victoza|pioglitazone|diabetes (tablet|medicine|medication)s?)\b/i,
-});
-const medsText = p => (typeof p?.meds === 'string' ? p.meds : Array.isArray(p?.meds) ? p.meds.map(m => (typeof m === 'string' ? m : m?.name || '')).join(', ') : '');
+const MED_WORDS = HP.MED_WORDS; // one list for every section, in js/health-profile.js (1 Jan 2027)
 
 /**
  * Every food-relevant flag for this person: the shared health profile, the detail ids, medicines recognised in their
@@ -53,7 +44,7 @@ const medsText = p => (typeof p?.meds === 'string' ? p.meds : Array.isArray(p?.m
  * @returns {Set<string>}
  */
 export function foodFlags(S, { cycleStatus = null } = {}) {
-  const p = S?.profile || {}, f = new Set(healthFlagsOf(S)), text = medsText(p);
+  const p = S?.profile || {}, f = new Set(healthFlagsOf(S)), text = HP.medsWords(S);
   for (const [id, rx] of Object.entries(MED_WORDS)) if (text && rx.test(text)) f.add(id);
   for (const d of FOOD_DETAILS) if (f.has(d.id)) for (const x of d.implies || []) f.add(x);
   if (f.has('heart') && !f.has('cardiac')) f.add('bp'); // the older single tick "heart or blood pressure": the cautious reading for food is both

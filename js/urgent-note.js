@@ -12,6 +12,7 @@
 // nobody is told: no fetch, no sync, no analytics (js/usage.js never sees a note). A save that fails still shows the
 // help (guardedSave). The words are never quoted back. This is a safety prompt, not a diagnosis or monitoring.
 import { isCrisis, isDistress } from './muhammad-safety.js';
+import { soundsAtRisk } from './danger-score.js';
 import { crisisLine } from './safety.js';
 import { safetyCheck } from './talk.js';
 
@@ -20,7 +21,7 @@ export const noteSafety = text => {
   const t = String(text ?? '');
   if (!t.trim()) return null;
   const s = safetyCheck(t);
-  return isCrisis(t) ? 'crisis' : ['maternal', 'urgent-body'].includes(s?.kind) || s?.alarm ? 'urgent-body' : isDistress(t) ? 'distress' : null;
+  return isCrisis(t) ? 'crisis' : ['maternal', 'urgent-body'].includes(s?.kind) || s?.alarm ? 'urgent-body' : isDistress(t) || soundsAtRisk(t) ? 'distress' : null;
 };
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));

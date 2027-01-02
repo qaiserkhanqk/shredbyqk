@@ -81,8 +81,8 @@ const check = (name, ok, detail = '') => { console.log(`${ok ? 'ok  ' : 'FAIL'} 
   check('the training calendar marks yesterday with "Football"', yCell.txt === 'Football' && yCell.out && /Football from Apple Health/.test(yCell.aria), JSON.stringify(yCell));
   await shot('outside-cal');
   await tap('#trainCal [data-tcal="-1"]');
-  const body = await text('#trainDay');
-  check('yesterday\'s panel under the calendar lists the football with minutes, calories and source', await vis('#trainDay') && /Football · 60 min · about 540 kcal · from Apple Watch/.test(body), body.slice(0, 200));
+  const body = await text('#trainDay'); // 2 Jan 2027: one row per activity now (js/activities-ui.js): name, start time, calories and minutes; no source line.
+  check('yesterday\'s panel under the calendar lists the football with minutes and calories', await vis('#trainDay') && /Football/.test(body) && /about 540 kcal/.test(body) && /60 min/.test(body), body.slice(0, 200));
   await shot('outside-day');
 
   check('no page errors', !errs.length, errs.join(' | '));

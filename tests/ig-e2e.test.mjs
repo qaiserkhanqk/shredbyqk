@@ -19,7 +19,8 @@ const SECRET = 'e2e-secret', ACCOUNT = '17840000000000003', UID = 'member-karahi
 const MON = '2026-12-28', TUE = '2026-12-29', NOW = new Date(2026, 11, 28, 9, 0).getTime();
 const REEL = 'Chicken karahi serves 4\n1 kg boneless chicken\n300 g tomatoes\n400 g dahi\n280 g onion\n40 g oil';
 const legacyPlan = retotal({ meals: [{ name: 'Breakfast', options: [{ title: 'Eggs and bread', items: [{ id: 'boiledEgg', amount: 2 }, { id: 'bread', amount: 2 }] }] }, { name: 'Lunch', options: [{ title: 'Daal and roti', items: [{ id: 'daal', amount: 1 }, { id: 'roti', amount: 2 }] }] }, { name: 'Dinner', options: [{ title: 'Daal and rice', items: [{ id: 'daal', amount: 1 }, { id: 'rice', amount: 200 }] }] }] });
-const member = () => ({ ownerUid: UID, profile: { sex: 'male', age: 30, weightKg: 80, heightCm: 178, goal: 'cut', trainDays: 3, job: 'desk' }, plan: { days: [1, 3, 5] }, food: { log: [], prefs: {}, style: 'home', planAnswers: null, restrict: {}, plan: structuredClone(legacyPlan) } });
+// 1 Jan 2027 (QK's allergy question): not answered no longer reads as "no allergies", so this member has answered None.
+const member = () => ({ ownerUid: UID, profile: { sex: 'male', age: 30, weightKg: 80, heightCm: 178, goal: 'cut', trainDays: 3, job: 'desk' }, plan: { days: [1, 3, 5] }, food: { log: [], prefs: {}, style: 'home', planAnswers: null, restrict: {}, allergyState: 'none', allergyAt: 1, plan: structuredClone(legacyPlan) } });
 
 /* ---------- The two copies of the reader are the same file ---------- */
 check('the reader on the phone and the reader on the server are byte for byte the same', readFileSync(new URL('../js/recipe-reader.js', import.meta.url), 'utf8') === readFileSync(new URL('../supabase/functions/_shared/recipe-reader.js', import.meta.url), 'utf8'));

@@ -50,7 +50,8 @@ const store = p => p.evaluate(() => JSON.parse(localStorage.getItem('shred_qk_v1
     await p.click('#talkBtn'); await p.waitForTimeout(400);
     check('Talk to Muhammad opens with the four modes and Help now first', /Just listen.*Help me decide.*Change my plan.*Talk to a person/.test(await text(p, '#talkModes')) && /Help now/.test(await text(p, '#talkSafety')));
     // Just listen.
-    await p.fill('#talkText', 'This week has been a lot and I just want to say it.'); await p.click('#talkSend'); await p.waitForTimeout(300);
+    // 2 Jan 2027: "I just want to say it" is now heard as possibly heavier (js/muhammad-safety.js) and gets the gentler reply, checked in tests/talk-paired.test.mjs.
+    await p.fill('#talkText', 'This week has been a lot.'); await p.click('#talkSend'); await p.waitForTimeout(300);
     const L = await text(p, '#talkReply');
     check('Just listen: acknowledged, labelled automated, no suggestions or questions', /Thank you for telling me/.test(L) && /Written by the app, not by a person/.test(L) && !(await p.$('#talkOffers')) && !(await p.$('#talkQs')), L);
     await shot(p, '01-just-listen.png');

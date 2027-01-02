@@ -15,7 +15,7 @@
 // Order of decisions: urgent help → her care team's own limits → reviewed life-stage rules → goals and preferences.
 // Two tiers, as everywhere (docs/audit/2026-12-22/BUILD-BRIEF.md): a rule that only blocks, withholds or adds care acts
 // now; a prescriptive rule acts only when a named clinician is recorded in REVIEWED below. The app never fills it.
-import { lifeStage, STAGES } from './lifestage.js';
+import { lifeStage, STAGES, keepAfterDelete, removeKept, keptStages } from './lifestage.js';
 import { cardOf, cardState, planPermitted, autoOffer, impactReady, isAdult } from './lifestage-card.js';
 
 export const RESOLVER_VERSION = 'stage-resolver-1.0.0';
@@ -118,6 +118,13 @@ export function record(S, now, opts = {}) {
 }
 /** Deleting her answers deletes the records made from them too (nothing is kept to enforce a restriction). */
 export function eraseRecords(S) { if (S?.profile?.stageDecisions) { delete S.profile.stageDecisions; return true; } return false; }
+
+/** "Delete all cycle data" (QK, 1 Jan 2027). drop: "Delete it too". The records made from her answers go either way and start
+ *  again from what is left, so a backup made afterwards holds no copy. An urgent hold is its own record and stays. */
+export function cycleDeleted(S, { drop = false, now = Date.now() } = {}) {
+  if (!S?.profile) return []; keepAfterDelete(S, now); if (drop) removeKept(S, now);
+  delete S.profile.cyclePlan; eraseRecords(S); record(S, now); return keptStages(S.profile);
+}
 
 /* ---------- The general safety question, when the app knows nothing ---------- */
 // 27 Dec 2026: the question was turned round. It used to ask for a reason to hold back, with OK meaning "no, carry on",

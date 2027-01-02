@@ -1,0 +1,155 @@
+diff --git a/docs/PRIVACY-POLICY.md b/docs/PRIVACY-POLICY.md
+index 0dd3fa6..34f1c6d 100644
+--- a/docs/PRIVACY-POLICY.md
++++ b/docs/PRIVACY-POLICY.md
+@@ -15,7 +15,7 @@ This policy explains what information [APP NAME] keeps, where it goes, and how y
+ - Camera video for form checks is analysed on your phone; it is not recorded or sent anywhere. The one exception is
+   Deep analysis in Performance Lab, which uploads a video only after you tick its agreement box.
+ - Some information leaves your phone when you use a feature that needs it: connecting to a coach, chatting with your
+-  coach, food photo recognition, food and barcode search, or notifications. Each is described below.
++  coach, sharing with friends, food photo recognition, food and barcode search, or notifications. Each is described below.
+ - Period and cycle data is stored encrypted on your phone and is never sent to a coach or to us.
+ - We do not run ads, we do not sell your information, and we do not use analytics or tracking tools.
+ - You can delete everything the app keeps on your phone in Settings > Delete all my data, and your coach account in
+@@ -51,6 +51,7 @@ up to you. Anyone with the file can read it, so keep it somewhere private.
+   recorded or sent anywhere. If you choose "Export last session", the file contains body-point positions only, never
+   video, and it goes only where you send it.
+ - **Progress and skin photos** are kept by the app on your phone and are not sent anywhere.
++- **A photo you share with friends** is sent only when you tap Share: see "Sharing with friends" below.
+ - **Food, menu and label photos** are the exception: see "Food photo recognition" below.
+ 
+ ## When information leaves your phone
+@@ -98,7 +99,8 @@ it:
+ - **Leaderboard:** your weekly score. The leaderboard is open to everyone in the app, and you are on it only if you choose to join. Then everyone signed in to the app can see the board name you chose (or “Anonymous”), your rank and your points. Under-18s always show as “Anonymous”. You can leave at any time. Other clients of the
+   same coach see your nickname (or first name and initial) and points only.
+ 
+-**Never sent to a coach:** camera video, photos, period and cycle data, heart rate, heart rate variability, breathing
++**Never sent to a coach:** camera video, photos (unless your coach is also a moderator and a photo you shared with
++friends is reported), period and cycle data, heart rate, heart rate variability, breathing
+ rate, temperature and sleep data read from Apple Health.
+ 
+ **Who can see it.** Your coach can see this information only for clients who joined with their invite code. Rules in
+@@ -118,6 +120,42 @@ UNDER-18 RULE: to be decided, see review notes]
+ 
+ When you are not connected to a coach, Muhammad's replies are worked out on your phone and nothing is sent.
+ 
++### Sharing with friends
++
++This works only once [APP NAME]'s server is switched on, and only for adults (18 and over) in a private group of two to
++five people who joined by invitation. To use it you sign in with your email address. Everything starts off.
++
++- **Your numbers.** You choose each person and each number: sleep, recovery, effort or streak. We send only the figure
++  you tick and its date. In the app, only the person you chose sees it. Untick it and they stop seeing it at once. Our
++  server keeps only your latest figure and deletes it within four days, or as soon as nobody may see it.
++- **What the numbers are made from.** Sleep is the hours you typed in yourself, as a percentage.
++  Recovery is one score worked out from your morning answers on sleep quality, tiredness, stress and soreness. Effort
++  comes from the training you rated, and streak from the days you were active. Friends see the figure, not your answers.
++  Nothing from Apple Health is shared with friends.
++- **Your photos.** You can share a photo of an activity you added yourself with the friends you pick. They see the photo, the activity, how
++  many minutes it took, the day, your words and the name you chose to show. The app
++  checks each photo on your phone for nudity and will not share one it refuses; the result is not sent or kept. The app makes the photo smaller and removes the place and time your camera saved
++  in it. Share only photos you took or may use, and if anyone else is in the photo, ask them first.
++- **Comments.** Everyone you shared the photo with can comment, and can see the comments and the name each person chose
++  to show, except people who have blocked each other. You can delete any comment on your own photo.
++- **How long.** After 30 days nobody can open a photo, and our server then deletes it with its comments, normally within a
++  day. You can delete your photo or your comment at any time. If you leave the group or are removed from it, what you
++  shared there is deleted. If you block someone, you stop seeing each other's numbers, photos and comments; a photo you
++  also shared with others stays for them. If you delete something that has been reported, it disappears for everyone at
++  once, but a moderator can still see it until the report is decided, for 30 days at most.
++- **Reports.** You can report a photo or a comment. A moderator we choose sees the photo and its words, or the comment.
++  We do not show them who posted or reported it, though the photo or the words themselves may. They can remove it, and can
++  suspend the person who posted it from sharing with friends. We keep who reported it, when, the reason, and what was decided, for [REPORT RETENTION PERIOD].
++- **What else our server keeps.** Who you share with, when you agreed and when you stopped (kept for
++  [CONSENT RECORD PERIOD] after you stop), your group and when you joined it, the name you
++  chose to show, people you block, invitations you make, a record that you were checked as an adult, and a short log of
++  actions to prevent misuse. People who run the server for us may be able to access this information to keep it working.
++- **Never shared with friends:** your cycle, blood results, Mind mood answers, rehab, weight and body scans, unless
++  you show them yourself in a photo or your words.
++
++A friend can still take a screenshot or remember what they saw, and we cannot undo that. Share only with people you
++trust.
++
+ ### Food photo recognition
+ 
+ This is available only when the food recognition service is running, and the first time you use it the app asks your
+@@ -231,7 +269,8 @@ photo recognition. If you tell the app you are under 18:
+ 
+ - period tracking is not available;
+ - food targets stay at maintenance (no calorie deficit) and the app will not plan weight cuts;
+-- supplement suggestions are not shown.
++- supplement suggestions are not shown;
++- sharing with friends is not available.
+ 
+ If you are a parent or guardian and believe a child has shared information through the app, contact [CONTACT EMAIL]
+ and we will delete it.
+@@ -239,16 +278,18 @@ and we will delete it.
+ ## Who we share information with
+ 
+ We share information only with the services named in this policy: [HOSTING PROVIDER] (our coach server), [AI PROVIDER]
+-(chat replies and food recognition), FatSecret (food search, through our server) and your phone's notification service.
+-We require each of them to protect it at least as well as this policy does. Open Food Facts and Open Beauty Facts receive
++(chat replies and food recognition), FatSecret (food search, through our server) and your phone's notification service, and, if you choose, with friends and our
++moderators as described in "Sharing with friends".
++We require each of these services to protect it at least as well as this policy does. Open Food Facts and Open Beauty Facts receive
+ only what is described above. We do not sell your information.
+ 
+ ## Where your information is stored and for how long
+ 
+ - **On your phone:** until you delete it or delete the app.
+-- **On our coach server** (only if you connect to a coach): hosted by [HOSTING PROVIDER] in [HOSTING REGION]. We keep
++- **On our coach server** (only if you connect to a coach or use sharing with friends): hosted by [HOSTING PROVIDER] in [HOSTING REGION]. We keep
+   it while your account is active and for [RETENTION PERIOD] after your last use, unless you delete it sooner. Joining a
+   different coach removes your old coach's diet plan, habits and shared rehab records.
++- **What you share with friends:** on the same server, for the times given in "Sharing with friends".
+ - **AI services:** chat messages, the summary sent with them, and food photos are processed by [AI PROVIDER] in
+   [AI PROCESSING COUNTRIES], under its terms for paying business customers. [AI PROVIDER DATA RETENTION]
+ - [IF ANY OF THE ABOVE IS OUTSIDE THE UAE: "This means some of your information, including information about your
+@@ -277,14 +318,18 @@ the UAE authority responsible for data protection.
+ 
+ ## How to delete everything
+ 
+-1. **Your coach account** (only if you connected to a coach): go to Me > Your coach > **Delete my coach account**. This
++1. **Your coach account** (if you signed in, for a coach or for sharing with friends): go to Me > Your coach > **Delete my coach account**. This
+    deletes your account and everything stored with it on our server (training, food, check-ins, chats, scores, rehab
+    records, menus you sent, notification address). You can also email [CONTACT EMAIL] from the address you signed in
+    with.
+ 2. **On your phone:** go to Me > Settings > **Delete all my data**, type DELETE and confirm. This removes everything
+    the app keeps on this phone, including cycle data and its encryption key, photos and settings. It cannot be undone,
+    and it does not delete your coach account: do step 1 first.
+-3. **What deletion does not reach:** workouts the app saved to Apple Health, calendar reminders, backup files you saved
++3. **What you shared with friends:** go to Me > Community > More > **Delete my community data**. This removes your shared
++   numbers, photos and comments, even reported ones, and your place in any group from our server. It does not delete your sign-in account or
++   the record that you were checked as an adult: step 1 does that. If you made a group, it
++   carries on for the others.
++4. **What deletion does not reach:** workouts the app saved to Apple Health, calendar reminders, backup files you saved
+    and your phone's own backups (delete those where they are); restaurant menus a coach has already approved for
+    everyone (these hold no personal information); copies the AI service keeps for a limited time under its terms; and
+    [SERVER BACKUP RETENTION].
+@@ -292,7 +337,8 @@ the UAE authority responsible for data protection.
+ ## Security
+ 
+ Information sent between the app and our servers is encrypted in transit (HTTPS). Database rules limit each person to
+-their own data and each coach to their own clients. No system is perfectly secure; if we learn of a breach that affects
++their own data and each coach to their own clients. Friends see only what you chose to share with them, and moderators
++see only what was reported. No system is perfectly secure; if we learn of a breach that affects
+ you, we will tell you and the authorities as the law requires.
+ 
+ ## Changes to this policy
+diff --git a/ios/App/App/Info.plist b/ios/App/App/Info.plist
+index eb4433d..d0966fc 100644
+--- a/ios/App/App/Info.plist
++++ b/ios/App/App/Info.plist
+@@ -32,11 +32,11 @@
+ 		<string>location</string>
+ 	</array>
+ 	<key>NSPhotoLibraryUsageDescription</key>
+-	<string>To read a barcode from a photo you choose, add a progress photo, or read a meal photo. Progress photos stay in the app on this phone. If you use food photo recognition, that photo is sent to our server and an AI service to name the food.</string>
++	<string>To read a barcode from a photo you choose, add a progress photo, or read a meal photo. Progress photos stay in the app on this phone. If you use food photo recognition, that photo is sent to our server and an AI service to name the food. If you share a photo with friends, it is sent to our server for the friends you pick.</string>
+ 	<key>NSLocationWhenInUseUsageDescription</key>
+ 	<string>Shred uses your location only while you record a run, including with the phone locked, to measure distance, pace and splits and draw your route. Your route is saved on this phone and is not shared unless you choose to share a run.</string>
+ 	<key>NSCameraUsageDescription</key>
+-	<string>This app uses the camera to check your form, estimate your pulse from your fingertip and take progress photos. Form-check video is analysed on this phone and is not sent anywhere. If you use food photo recognition, that photo is sent to our server and an AI service to name the food.</string>
++	<string>This app uses the camera to check your form, estimate your pulse from your fingertip and take progress photos. Form-check video is analysed on this phone and is not sent anywhere. If you use food photo recognition, that photo is sent to our server and an AI service to name the food. If you share a photo with friends, it is sent to our server for the friends you pick.</string>
+ 	<key>NSFaceIDUsageDescription</key>
+ 	<string>Shred uses Face ID to keep your body photos private.</string>
+ 	<key>NSHealthShareUsageDescription</key>

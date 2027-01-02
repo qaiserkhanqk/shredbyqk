@@ -2,7 +2,8 @@
 // and no blood report, still gets a useful first day. Nothing missing is shown as a zero, a normal result or a fault.
 //   node tests/onephone-dayone-ui.cjs   (needs Playwright; NODE_PATH=…/node_modules)
 const path = require('path'), fs = require('fs');
-const { launch } = require('./browser.cjs');
+// 2 Jan 2027: weekends are rest days by default, so this file runs on a fixed Wednesday (tests/browser.cjs fixClock), whatever day it is.
+const { launch, fixClock } = require('./browser.cjs');
 const { signUp } = require('./lib/signup.cjs');
 const ROOT = path.resolve(__dirname, '..'), SHOTS = path.join(ROOT, 'docs/review/one-phone-2026-12-22/screens');
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.wasm': 'application/wasm', '.webmanifest': 'application/manifest+json', '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp' };
@@ -14,6 +15,7 @@ const K = 'shred_qk_v1';
     // No camera, microphone, notification or location permission is granted, and no health bridge exists in a browser.
     const c = await b.newContext({ viewport: { width: 375, height: 667 }, deviceScaleFactor: 2, serviceWorkers: 'block', timezoneId: process.env.TZ || 'Asia/Karachi', permissions: [] });
     await c.addInitScript(() => { const deny = () => Promise.reject(Object.assign(new Error('Permission denied'), { name: 'NotAllowedError' })); try { Object.defineProperty(navigator, 'mediaDevices', { value: { getUserMedia: deny, enumerateDevices: () => Promise.resolve([]) }, configurable: true }); } catch {} window.__camAsked = 0; });
+    await fixClock(c, undefined, { dateOnly: true });
     let offline = false; const outside = [];
     await c.route('**/*', r => { const u = r.request().url();
       if (u.startsWith('https://shred.local/')) { if (offline) return r.abort(); let pth = new URL(u).pathname; if (pth === '/') pth = '/index.html'; const f = path.join(ROOT, pth); if (!fs.existsSync(f)) return r.fulfill({ status: 404, body: '' }); return r.fulfill({ status: 200, body: fs.readFileSync(f), headers: { 'content-type': TYPES[path.extname(f)] || 'application/octet-stream', 'cache-control': 'no-store' } }); }

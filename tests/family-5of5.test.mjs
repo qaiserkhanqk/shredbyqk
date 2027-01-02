@@ -9,7 +9,8 @@ import { readFileSync, readdirSync } from 'node:fs';
 let pass = 0, fail = 0;
 const check = (name, ok, info = '') => { if (ok) pass++; else { fail++; console.log(`FAIL ${name}  — ${typeof info === 'string' ? info : JSON.stringify(info).slice(0, 500)}`); } };
 const NOW = new Date('2026-12-14T10:00:00').getTime(), DAY = 864e5;
-const adult = (rows, sex = 'female', x = {}) => { const S = { profile: { age: 40, sex } }; F.save(S, 'reported', rows, { now: NOW, kept: true }); Object.assign(S.family, x); return S; };
+// 1 Jan 2027 (QK's allergy question): not answered no longer reads as "no allergies", so this member has answered None.
+const adult = (rows, sex = 'female', x = {}) => { const S = { profile: { age: 40, sex }, food: { allergyState: 'none', allergyAt: 1 } }; F.save(S, 'reported', rows, { now: NOW, kept: true }); Object.assign(S.family, x); return S; };
 const item = (S, id, o) => F.doctorList(S, o).find(x => x.id === id);
 
 /* ---------- the data model: every condition asked for, and the answers kept apart ---------- */

@@ -299,3 +299,5 @@ window.__coach = state;
 /* Community (Implementation Brief 03, 25 Dec 2026): one collapsed section, loaded only when a community switch is on
  * for this browser (js/community/flags.js; all ship off). With the switches off nothing is fetched or drawn. */
 try { if (cloud && localStorage.getItem('shred_club_flags_v1')) import('./community/club-coach.js').then(m => m.initCoachClub({ cloud, toast })).catch(e => console.warn('community', e)); } catch { /* storage blocked */ }
+// Reported photos and comments, for a moderator (1 Jan 2027): the same rule, and the file draws nothing unless friends is on.
+try { if (cloud && localStorage.getItem('shred_club_flags_v1')) import('./community/friends-moderate.js').then(m => m.initFriendModerate({ cloud, toast })).catch(e => console.warn('reports', e)); } catch { /* storage blocked */ }

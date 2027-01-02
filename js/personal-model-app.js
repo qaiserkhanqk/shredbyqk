@@ -7,6 +7,7 @@ import * as PM from './personal-model.js';
 import { dayKey } from './load.js';
 import { measured } from './readyone.js';
 import { nightSleepMin } from './health.js';
+import { pageNights } from './daily-inputs.js';
 import { dayPlan } from './plan-change.js';
 import { pauseOn } from './opportunity.js'; // cycle-safe: opportunity.js imports this module too; both only call at run time
 import { planDayFacts, sessionIndex, isDone, recordWhy } from './evidence.js'; // run-time only (21 Dec 2026)
@@ -148,6 +149,7 @@ export function rowsFrom(S, from, to, now=Infinity, events=opportunityFacts(S.op
     for (const [k, v] of Object.entries(S.health?.data?.nightly?.hrv_sdnn || {})) { const r = row(shift(k)); if (r && Number.isFinite(v?.value)) r.hrv = v.value; }
     for (const [k, v] of Object.entries(S.health?.data?.nightly?.hrv_rmssd || {})) { const r = row(shift(k)); if (r && Number.isFinite(v?.value)) r.rmssd = v.value; }
   }
+  if (!off.has('checkin') && !loading.checkin) for (const x of pageNights(S, { now })) { const r = row(x.day); if (r && (x.fix || r.sleep == null)) { r.sleep = x.h; r.sleepSource = x.fix ? 'corrected' : 'checkin'; } } // typed on the Sleep page
   if (!off.has('health') && !loading.health) for (const [k, v] of Object.entries(S.food?.steps || {})) { const r = row(k); if (r && v > 0) r.steps = +v; } // 0 = not allowed or not synced: unknown
   if (!off.has('food') && !loading.food && Array.isArray(S.food?.log)) {
     const day = {}; for (const e of eatenEntries(S.food.log, now)) if (e.protein > 0) { const k = dayKey(e.at); day[k] = (day[k] || 0) + e.protein; }

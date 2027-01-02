@@ -80,13 +80,38 @@ const IMPLIES = Object.freeze(Object.fromEntries(FOOD_DETAILS.filter(d => d.impl
 
 // A damaged list (29 Dec 2026) must never stop the warnings that read it: an object counts its yes answers, anything else is empty.
 const flagList = x => (Array.isArray(x) ? x : x && typeof x === 'object' ? Object.keys(x).filter(k => yes(x[k])) : []);
+/** Medicines saved as reminders in Joints (js/joints.js). 1 Jan 2027: no other section read them, so warfarin or insulin typed
+ *  there brought no caution in Food. For checks on this phone only: a name is never sent, shared or printed. */
+export const reminderMeds = S => (Array.isArray(S?.joints?.meds) ? S.joints.meds : []).filter(m => m && m.on !== false && hasText(m.name)).map(m => m.name.trim());
+/** Every medicine in the person's own words, from the health question and the reminders, as one text. */
+export const medsWords = S => [...[S?.profile?.meds].flat().map(m => (typeof m === 'string' ? m : m?.name || '')), ...reminderMeds(S)].filter(hasText).join(', ');
+/** The reminders' names beside the profile, for the rules that are handed a profile only (js/diet-phase.js). */
+export function syncMeds(S) { const p = S?.profile; if (!p) return; const t = reminderMeds(S).join(', '); if (t) p.medsAlso = t; else delete p.medsAlso; if (p.boneTick && !(p.healthFlags || []).includes('osteoporosis')) delete p.boneTick; }
+/** "Have you been told you have osteoporosis?" in the bone check. A yes ticks the condition; a corrected "no" takes back only
+ *  the tick this answer made (profile.boneTick), never one made by hand. Returns true when a tick was added. */
+export function boneSaid(S, told) {
+  const p = (S.profile ||= {}), has = healthFlagsOf(S).has('osteoporosis'), mine = p.boneTick === true;
+  if (told) { if (has) return false; p.healthFlags = [...(p.healthFlags || []), 'osteoporosis']; p.healthConfirmedNone = false; p.boneTick = true; return true; }
+  if (mine) { p.healthFlags = (p.healthFlags || []).filter(f => f !== 'osteoporosis'); delete p.boneTick; }
+  return false;
+}
+/** Medicines recognised by name (js/nutrition-conditions.js says what Food does with each). */
+export const MED_WORDS = Object.freeze({
+  insulin: /\b(insulin|lantus|glargine|basaglar|toujeo|tresiba|degludec|levemir|detemir|novorapid|novomix|humalog|humulin|mixtard|actrapid|insulatard|ryzodeg|apidra|fiasp)\b/i,
+  sulfonylurea: /\b(sulph?onylureas?|gliclazide|diamicron|glimepiride|amaryl|getryl|glibenclamide|glyburide|daonil|glipizide|minidiab|repaglinide|nateglinide)\b/i,
+  warfarin: /\b(warfarin|coumadin|marevan|acenocoumarol|sintrom)\b/i,
+  levothyroxine: /\b(levothyroxine|l-?thyroxine|thyroxine|eltroxin|synthroid|euthyrox|thyronorm|thyrox)\b/i,
+  bpMedsK: /\b(lisinopril|ramipril|enalapril|perindopril|captopril|losartan|valsartan|telmisartan|candesartan|irbesartan|olmesartan|spironolactone|eplerenone|amiloride)\b/i,
+  bpMeds: /\b(amlodipine|nifedipine|lisinopril|ramipril|enalapril|perindopril|captopril|losartan|valsartan|telmisartan|candesartan|irbesartan|olmesartan|spironolactone|eplerenone|amiloride|hydrochlorothiazide|indapamide|chlorthalidone|bisoprolol|atenolol|metoprolol|carvedilol|nebivolol|blood ?pressure (tablet|medicine|medication)s?)\b/i,
+  diabetesMeds: /\b(metformin|glucophage|sitagliptin|januvia|vildagliptin|galvus|empagliflozin|jardiance|dapagliflozin|forxiga|semaglutide|ozempic|rybelsus|liraglutide|victoza|pioglitazone|diabetes (tablet|medicine|medication)s?)\b/i,
+});
 /** Every declared flag id, from all four places, with the umbrella id each finer answer means. @returns {Set<string>} */
 export function healthFlagsOf(S) {
   const p = S?.profile || {}, out = new Set();
   for (const f of flagList(p.healthFlags)) if (f) out.add(norm(String(f)));
   for (const f of flagList(S?.food?.supp?.flags)) if (f) out.add(norm(String(f)));
   for (const [k, v] of Object.entries(p.health || {})) if (yes(v)) out.add(norm(k));
-  if (hasText(p.meds)) out.add('meds');
+  if (hasText(p.meds) || reminderMeds(S).length) out.add('meds');
   for (const id of [...out]) for (const u of IMPLIES[id] || []) out.add(u);
   return out;
 }
@@ -99,8 +124,15 @@ export function setCycleConditions(list, hers = null) { fromCycle = (Array.isArr
 export const cycleConditions = () => { try { return cycleOwner && !cycleOwner() ? [] : [...fromCycle]; } catch { return []; } };
 /** Declared anywhere, Cycle included. For on-phone checks only: never for anything sent, shared or printed. */
 export const conditionsOf = S => new Set([...healthFlagsOf(S), ...cycleConditions()]);
+/** Everything declared, plus what a medicine typed by name means (ramipril = blood-pressure medicine). For checks on this phone
+ *  only: healthFlagsOf also feeds the coach chat and the doctor page, and a typed name must add nothing there (1 Jan 2027). */
+export function phoneFlagsOf(S) {
+  const out = healthFlagsOf(S), text = medsWords(S); if (!text) return out;
+  for (const [id, rx] of Object.entries(MED_WORDS)) if (rx.test(text)) for (const x of [id === 'bpMedsK' ? 'bpMeds' : id, ...(IMPLIES[id] || [])]) out.add(x);
+  return out;
+}
 /** The same flags as { id: true }, for rules written against an object (js/hydration.js electrolytes). */
-export const healthFlagMap = S => Object.fromEntries([...healthFlagsOf(S)].map(id => [id, true]));
+export const healthFlagMap = S => Object.fromEntries([...phoneFlagsOf(S)].map(id => [id, true]));
 /** Has the person declared this flag anywhere? */
 export const hasFlag = (S, id) => healthFlagsOf(S).has(norm(id));
 /** The CONDITIONS entry for an id (or undefined). */

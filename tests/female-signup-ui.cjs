@@ -1,3 +1,4 @@
+// 1 Jan 2027, deliberate (QK: short sign-up pages): answers and permission are one page, so there is no Continue; "None" moves on by itself; a man has no Cycle link at sign-up.
 // QK female brief (23 Dec 2026), acceptance test 7 and the screen side of tests 1, 5 and the "compact journey":
 // the REAL sign-up screens. An adult who chooses Female sees the optional "Cycle & life stage" card before any
 // recommendation; everyone else bypasses it and keeps a quiet manual way in. Also Skip, None, unsure, Don't save,
@@ -8,7 +9,8 @@
 // FEMALE_SHOTS=<folder> also saves the phone-size screens used in docs/founder/2026-12-23-female/README.md.
 const path = require('path'), fs = require('fs');
 const { launch, fixClock } = require('./browser.cjs');
-const { signUp, passHealth } = require('./lib/signup.cjs');
+const { signUp: su, passHealth } = require('./lib/signup.cjs');
+const signUp = (p, o) => su(p, { short: true, ...o }); // 1 Jan 2027: the sign-up members get (tests/browser.cjs pins the long one for older tests)
 const ROOT = path.resolve(process.env.FEMALE_ROOT || path.join(__dirname, '..')), ZONE = process.env.TZ_NAME || 'Asia/Dubai', SHOTS = process.env.FEMALE_SHOTS || '';
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.wasm': 'application/wasm', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png' };
 let pass = 0, fail = 0;
@@ -26,6 +28,7 @@ const STATE = `(() => { const S = JSON.parse(localStorage.getItem('shred_qk_v1')
       r.fulfill({ status: 200, body: fs.readFileSync(f), headers: { 'content-type': TYPES[path.extname(f)] || 'application/octet-stream', 'cache-control': 'no-store' } });
     });
     await c.route(/supabase\.co|fonts\.(googleapis|gstatic)\.com/, r => r.fulfill({ status: 200, body: '' }));
+    await c.addInitScript(() => { try { localStorage.setItem('shred_launch_flags_v1', '{}'); localStorage.setItem('qk_meopen', '0'); } catch {} }); // the switches as shipped
     if (seed) await c.addInitScript(s => { try { if (!localStorage.getItem('shred_qk_v1')) localStorage.setItem('shred_qk_v1', s); } catch {} }, JSON.stringify(seed));
     const p = await c.newPage(); p.on('pageerror', e => errs.push(e.message)); p.on('dialog', d => d.accept());
     await p.goto('https://shred.local/'); await p.waitForTimeout(900);
@@ -40,20 +43,19 @@ const STATE = `(() => { const S = JSON.parse(localStorage.getItem('shred_qk_v1')
     /* ---- A. Female, 30: the card comes before the conditions question, the lab checklist and the plan ---- */
     { const { c, p } = await open();
       await signUp(p, { gender: 'woman', age: 30, name: 'Synthetic Amna', route: 'physical', goal: 'lose', stopAt: 'health' });
-      await p.waitForSelector('#obHealth:not([hidden]) [data-lc=continue]', { timeout: 6000 });
+      await p.waitForSelector('#obHealth:not([hidden]) [data-lcp]', { timeout: 6000 });
       check('A card is shown to an adult who chose Female', (await p.textContent('#obHealth h2')).trim() === 'Cycle & life stage');
       check('A it comes before the bloods step and before the plan', !(await vis(p, '#obBloods')) && !(await vis(p, '#ob3')));
       { const st = await p.evaluate(STATE); if (st.plan || st.card) console.log('note A state at the card: ' + JSON.stringify(st) + ' ' + await p.evaluate(() => JSON.stringify(JSON.parse(localStorage.getItem('shred_qk_v1') || '{}').plan || null).slice(0, 200)));
         check('A nothing is recommended or generated yet', st.plan === false && st.card === null); }
-      check('A the question and the hint read as the brief asks', /What should your plan take into account\?/.test(await p.textContent('#obHealth')) && /Select all that apply\. You can skip this and change it later\./.test(await p.textContent('#obHealth')));
+      check('A two short groups, and no permission asked before an answer', /Periods/.test(await p.textContent('#obHealth')) && /Right now/.test(await p.textContent('#obHealth')) && !(await p.$('#obHealth [data-lc=use]')));
       check('A eleven chips, none pre-selected', (await p.$$('#obHealth [data-lcp]')).length === 11 && (await p.$$('#obHealth [data-lcp][aria-pressed=true]')).length === 0);
       check('A Skip and the urgent link are on the card', await vis(p, '#obHealth [data-lc=skip]') && await vis(p, '#obHealth [data-lc=urgent]'));
-      const small = await p.evaluate(() => [...document.querySelectorAll('#obHealth [data-lcp], #obHealth [data-lc=continue], #obHealth [data-lc=skip]')].map(e => e.getBoundingClientRect()).filter(r => r.height < 44 || r.right > innerWidth + 1).length);
+      const small = await p.evaluate(() => [...document.querySelectorAll('#obHealth [data-lcp], #obHealth [data-lc=skip]')].map(e => e.getBoundingClientRect()).filter(r => r.height < 44 || r.right > innerWidth + 1).length);
       check('A every control is at least 44 px tall and inside a 390 px screen', small === 0, small);
       await shot(p, 'after-01-card');
       await tap(p, '#obHealth [data-lcp=pregnant]'); await tap(p, '#obHealth [data-lcp=regular]'); await tap(p, '#obHealth [data-lcp=irregular]');
       check('A period answers replace each other; overlapping answers stay', (await p.$$eval('#obHealth [data-lcp][aria-pressed=true]', e => e.map(x => x.dataset.lcp))).join() === 'irregular,pregnant');
-      await tap(p, '#obHealth [data-lc=continue]');
       check('A before saving she sees what it changes and what stays private', await vis(p, '#obHealth [data-lc=use]') && await vis(p, '#obHealth [data-lc=dont]') && /private/i.test(await p.textContent('#obHealth')));
       check('A nothing is written before she chooses', (await p.evaluate(STATE)).card === null && (await p.evaluate(STATE)).from === null);
       await shot(p, 'after-02-consent');
@@ -67,7 +69,7 @@ const STATE = `(() => { const S = JSON.parse(localStorage.getItem('shred_qk_v1')
       check('A then the conditions question, with no "Pregnant or breastfeeding" chip', !(await p.$('#obHealth [data-hpc=pregnant]')) && !!(await p.$('#obHealth [data-hpc=diabetes]')));
       check('A no manual link for her there (she has just answered)', !(await p.$('#hpLife')));
       await passHealth(p, 'none');
-      check('A the bloods step comes after the health answers', await vis(p, '#obBloods'));
+      check('A the plan comes straight after the health answers; no blood step in the short sign-up', await vis(p, '#ob3') && !(await vis(p, '#obBloods')));
       check('A no progesterone or cycle-timed test on her checklist', !/progesterone|day 21|cycle day/i.test(await p.textContent('#obBloods')));
       await shot(p, 'after-04-bloods-step');
       await finish(p); await home(p);
@@ -98,9 +100,10 @@ const STATE = `(() => { const S = JSON.parse(localStorage.getItem('shred_qk_v1')
       check('B Skip writes no answer and no export', s.card?.state === 'skipped' && !s.card.stages && s.from === null);
       // back, then forward: the card is not asked a second time in this sign-up
       await tap(p, '#obBack'); await p.waitForTimeout(200);
-      for (const sel of ['#obMindSkip']) if (await vis(p, sel)) await tap(p, sel);
+      for (const sel of ['#obMindSkip', '#obTrainNext', '#obFlowNext', '#obWeekNext']) if (await vis(p, sel)) await tap(p, sel);
+      if (!(await vis(p, '#obHealth'))) console.log('note B after Back: ' + await p.evaluate(() => [...document.querySelectorAll('#welcome [id^=ob]')].filter(e => e.offsetHeight).map(e => e.id).join()));
       await p.waitForSelector('#obHealth:not([hidden])');
-      check('B back and forward: no duplicate prompt', !(await p.$('#obHealth [data-lc=continue]')) && !!(await p.$('#obHealth #hpNext')));
+      check('B back and forward: no duplicate prompt', !(await p.$('#obHealth [data-lcp]')) && !!(await p.$('#obHealth #hpNext')));
       await passHealth(p, 'none'); await finish(p); await home(p);
       check('B Home shows no life-stage card', !(await vis(p, '#stageToday')));
       await shot(p, 'after-07-skip-home');
@@ -110,14 +113,13 @@ const STATE = `(() => { const S = JSON.parse(localStorage.getItem('shred_qk_v1')
     { const { c, p } = await open();
       await signUp(p, { gender: 'woman', age: 41, name: 'Synthetic Chanda', stopAt: 'health' });
       await p.waitForSelector('#obHealth [data-lcp=none]'); await tap(p, '#obHealth [data-lcp=pregnant]'); await tap(p, '#obHealth [data-lcp=none]');
-      check('C "None of these" replaces the other answers', (await p.$$eval('#obHealth [data-lcp][aria-pressed=true]', e => e.map(x => x.dataset.lcp))).join() === 'none');
-      await tap(p, '#obHealth [data-lc=continue]'); await p.waitForSelector('#obHealth #hpNext');
+      await p.waitForSelector('#obHealth #hpNext');
       const s = await p.evaluate(STATE);
       check('C None: saved as her answer with nothing sensitive and no permission needed', s.card?.state === 'none' && s.from === null && !s.card.stages);
       await c.close(); }
     { const { c, p } = await open();
       await signUp(p, { gender: 'woman', age: 30, name: 'Synthetic Dua', stopAt: 'health' });
-      await p.waitForSelector('#obHealth [data-lcp=unsure]'); await tap(p, '#obHealth [data-lcp=unsure]'); await tap(p, '#obHealth [data-lc=continue]');
+      await p.waitForSelector('#obHealth [data-lcp=unsure]'); await tap(p, '#obHealth [data-lcp=unsure]');
       if (await vis(p, '#obHealth [data-lc=use]')) await tap(p, '#obHealth [data-lc=use]');
       if (await vis(p, '#obHealth [data-lc=fuSkip]')) await tap(p, '#obHealth [data-lc=fuSkip]');
       await p.waitForSelector('#obHealth #hpNext');
@@ -126,7 +128,7 @@ const STATE = `(() => { const S = JSON.parse(localStorage.getItem('shred_qk_v1')
       await c.close(); }
     { const { c, p } = await open();
       await signUp(p, { gender: 'woman', age: 30, name: 'Synthetic Eman', stopAt: 'health' });
-      await p.waitForSelector('#obHealth [data-lcp=pregnant]'); await tap(p, '#obHealth [data-lcp=pregnant]'); await tap(p, '#obHealth [data-lc=continue]'); await tap(p, '#obHealth [data-lc=dont]');
+      await p.waitForSelector('#obHealth [data-lcp=pregnant]'); await tap(p, '#obHealth [data-lcp=pregnant]'); await tap(p, '#obHealth [data-lc=dont]');
       await p.waitForSelector('#obHealth #hpNext');
       const s = await p.evaluate(STATE);
       check('E "Don\'t save": no answer, no export, sign-up carries on', s.card?.state === 'declined' && !s.card.stages && s.from === null);
@@ -138,24 +140,22 @@ const STATE = `(() => { const S = JSON.parse(localStorage.getItem('shred_qk_v1')
     { const { c, p } = await open();
       await signUp(p, { gender: 'man', age: 30, name: 'Synthetic Faraz', stopAt: 'health' });
       await p.waitForSelector('#obHealth #hpNext');
-      check('F Male: the card is bypassed', !(await p.$('#obHealth [data-lc=continue]')));
-      check('F Male: one quiet optional link remains', await vis(p, '#hpLife') && /optional/.test(await p.textContent('#hpLife')));
+      check('F Male: the card is bypassed', !(await p.$('#obHealth [data-lcp]')));
+      check('F Male: no Cycle link at sign-up', !(await p.$('#hpLife')));
       await shot(p, 'after-08-male-bypass');
-      await tap(p, '#hpLife');
-      check('F the link opens the same card', !!(await p.$('#obHealth [data-lcp=none]')));
-      await tap(p, '#obHealth [data-lc=skip]'); await p.waitForSelector('#obHealth #hpNext');
       await passHealth(p, 'none'); await finish(p); await home(p);
       check('F Male: no life-stage card on Home', !(await vis(p, '#stageToday')));
       await c.close(); }
     { const { c, p } = await open();
       await signUp(p, { gender: 'other', age: 30, name: 'Synthetic Gul', stopAt: 'health' });
       await p.waitForSelector('#obHealth #hpNext');
-      check('G other / prefer not to say: bypassed, manual link kept', !(await p.$('#obHealth [data-lc=continue]')) && await vis(p, '#hpLife'));
+      check('G other / prefer not to say: bypassed, manual link kept', !(await p.$('#obHealth [data-lcp]')) && await vis(p, '#hpLife'));
+      await tap(p, '#hpLife'); check('G the link opens the same card', !!(await p.$('#obHealth [data-lcp=none]')));
       await c.close(); }
     { const { c, p } = await open();
-      await signUp(p, { gender: 'woman', age: 16, name: 'Synthetic Hira', stopAt: 'health' }).catch(e => console.log('note: under-18 sign-up path differs: ' + e.message.split('\n')[0]));
+      await signUp(p, { gender: 'woman', age: 16, name: 'Synthetic Hira', goal: 'muscle', stopAt: 'health' }).catch(e => console.log('note: under-18 sign-up path differs: ' + e.message.split('\n')[0]));
       const onHealth = await vis(p, '#obHealth');
-      check('H under 18: no card and no manual link', !(await p.$('#obHealth [data-lc=continue]')) && !(await p.$('#hpLife')), { onHealth });
+      check('H under 18: no card and no manual link', !(await p.$('#obHealth [data-lcp]')) && !(await p.$('#hpLife')) && onHealth, { onHealth, at: await p.evaluate(() => [...document.querySelectorAll('#welcome [id^=ob]')].filter(e => e.offsetHeight).map(e => e.id).join()) }); // 1 Jan 2027, stricter: she has to have reached the health page
       await c.close(); }
 
     /* ---- I. The older single tick; a private edit in Me; the next day's plan ---- */

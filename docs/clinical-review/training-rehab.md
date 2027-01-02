@@ -879,6 +879,21 @@ Built because QK asked for the camera accuracy steps. No clinician has looked at
    and should the single-leg hop distance still count towards a phase check? Nothing was changed here.
 5. Timed and counted tests: see `timed-tests.md`.
 
+### 9d. Camera readings no body can give (1 Jan 2027, `js/bodymap.js REAL`) — NOT YET CHECKED
+Why: when the tracker starts to lose a person it can draw them upside down. A hinge was then read as 3 degrees and would have asked for an impossible deadlift depth.
+Such a reading now counts as "not measured", and the exercise keeps its normal limits. It is never changed to a likelier number.
+
+| Limit | Value | Basis |
+|---|---|---|
+| Hinge, trunk to thigh | under 30 degrees is not measured | [J]. No published limit found |
+| Speed of a slow hinge | a change of more than 60 degrees within 0.2 seconds is not measured | [J] |
+| A bend must start from standing | standing seen within 0.5 seconds before it | [J] |
+| A slight lean in place of a hinge | over 120 degrees is not used once another bend was thrown out | [J] |
+| Squat, knee angle | under 11 degrees is not measured | 180 - (157 + 2 x 6), from the mean and SD in Hemmerich et al. 2006, doi:10.1002/jor.20114 (30 people, abstract read). Using 2 SD is [J] |
+| Squat, body the right way up | knees above ankles, shoulders above hips | Geometry |
+
+For the physio to decide: is 30 degrees fair for a very supple adult doing a flat-back hinge, and is 120 the right line between a lean and a hinge.
+
 ## 10. Rehab progression guard (`js/rehab-progress.js`, wiring `js/rehab-guard.js progressionGuard`)
 
 Status today: **Not acting: the physiotherapist's name and registration are not recorded in js/rehab-guard.js RULE_SIGNOFF.physio. The owner sign-off alone does not switch this on.**
@@ -924,7 +939,7 @@ Function score: the "Daily activities" rating in the app follows the Patient-Spe
 | Eccentric Heel Drop | Stand on a step edge. Rise on both feet, shift to one, and lower that heel slowly below the step. |
 | High-load Heel Raise | Toes on a rolled towel on a step. Rise for 3 seconds, hold 2, lower for 3. |
 
-### 9d. Running after week 8, and walking films (31 Dec 2026) — NOT YET CHECKED
+### 9e. Running after week 8, and walking films (31 Dec 2026) — NOT YET CHECKED
 
 Our judgement [J], written by the app's builders, not by a clinician.
 

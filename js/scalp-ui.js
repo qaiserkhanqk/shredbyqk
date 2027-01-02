@@ -4,6 +4,7 @@
 // the two photo estimates (S.beauty.hair.scalp). "Delete all my data" clears both (js/app.js APP_DBS).
 import * as SC from './scalp.js';
 import * as H from './hair.js';
+import { foodRules } from './hair-foods.js'; // food allergies and diet (1 Jan 2027)
 import { beauty, isMinor } from './beauty/profile.js';
 import { readProtoFlags } from './proto-flags.js';
 import { SEE_WHO } from './beauty/focus.js';
@@ -134,7 +135,7 @@ function carePlan() {
   const read = r?.shots.filter(x => x.skin && !x.skin.why).sort((a, b) => (b.skin.flakes ?? 0) - (a.skin.flakes ?? 0))[0];
   const now = r ? { ratings: liveRatings, skin: read?.skin || null } : latest ? { ...latest, skin: SC.skinNow(s.scans).skin } : null;
   const flags = [...new Set(s.scans.filter(x => Date.now() - x.at < 60 * 864e5).flatMap(x => x.flags || []))];
-  return SL.routine(SC.scalpPlan(now, prof, { region: H.regionOf({ shopsIn: X.S.profile?.shopsIn, city: X.S.prefs?.prayer?.city }), minor: isMinor(X.S), hasDish: id => !!X.N?.DISH?.[id], flags, gate: gateNow() }));
+  return SL.routine(SC.scalpPlan(now, prof, { region: H.regionOf({ shopsIn: X.S.profile?.shopsIn, city: X.S.prefs?.prayer?.city }), minor: isMinor(X.S), hasDish: id => !!X.N?.DISH?.[id], ...foodRules(X.S, prof.diet), flags, gate: gateNow() }));
 }
 function renderCare() {
   const el = $('#spCare'), s = st(), on = LU.scalpResult() || s.scans.length; el.hidden = !on; if (!on) { el.innerHTML = ''; return; }
@@ -152,11 +153,15 @@ function giveBack() { const g = lent; lent = null; if (g) { LU.stopScalpLive(); 
 export function scanHairFor(host, stops, done) {
   stopCam(); dropShot(); liveRatings = {}; liveWhy = ''; giveBack();
   const box = $('#slCam'); lent = { box, home: box.parentNode, before: box.nextSibling }; host.append(box);
-  return LU.startScalpLive({ setup: st().setup, persist: () => X.persist(), before: beforeOf, tr, stops, onResult: (r, why) => { if (giveBack()) done(r ? { ok: true } : why ? { ok: false, why, noCamera: /^Camera not available/.test(why) } : { closed: true }); } });
+  return LU.startScalpLive({ setup: st().setup, persist: () => X.persist(), before: beforeOf, tr, stops, onResult: (r, why) => { if (giveBack()) done(r ? { ok: true } : why ? { ok: false, why, noCamera: /^Camera not available/.test(why), refused: /^No clear picture/.test(why) } : { closed: true }); } });
 }
 export const hairTap = e => !!lent && LU.onLiveClick(e);
 export const dropHairScan = () => { giveBack(); LU.dropResult(); };
 export const saveHairScan = () => storeLive();
+/** Somebody else is next: the answer about hair against scalp is asked again. */
+export const newPerson = () => { st().setup = {}; };
+/** The unsaved pictures and readings, for marking (js/clip-mark-ui.js). */
+export const hairShots = () => LU.scalpResult()?.shots || null;
 /** Saves every picture of this scan, each as its own view, in the format the month-by-month comparison already reads. */
 async function saveLive() {
   const r = await storeLive(); if (r.gone) return; if (!r.ok) return X.toast(r.why);
@@ -341,7 +346,7 @@ function renderNow() {
   const ro = SC.readout(view, null, shot.skin, ratingsNow);
   const prof = H.withTold(beauty(X.S).hair.profile || {}, X.S);
   const ticked = flagsTicked(), lines = SC.flagLines(ticked);
-  const plan = SC.scalpPlan({ ratings: ratingsNow, skin: shot.skin && !shot.skin.why ? shot.skin : null }, prof, { region: H.regionOf({ shopsIn: X.S.profile?.shopsIn, city: X.S.prefs?.prayer?.city }), minor: isMinor(X.S), hasDish: id => !!X.N?.DISH?.[id], flags: ticked, gate: gateNow() });
+  const plan = SC.scalpPlan({ ratings: ratingsNow, skin: shot.skin && !shot.skin.why ? shot.skin : null }, prof, { region: H.regionOf({ shopsIn: X.S.profile?.shopsIn, city: X.S.prefs?.prayer?.city }), minor: isMinor(X.S), hasDish: id => !!X.N?.DISH?.[id], ...foodRules(X.S, prof.diet), flags: ticked, gate: gateNow() });
   const first = SC.startWith(plan);
   el.innerHTML = `${lines.length ? `<div class="card lp-doctor" id="spDoctorNow" role="alert">${lines.map(l => `<p class="small" style="margin:0" data-spdoc="${l.id}"><b>${esc(l.text)}</b></p>`).join('')}</div>` : ''}<div class="sp-now" id="spReadout"><span class="eyebrow">What is visible in this photo</span>
       ${ro.lines.map(l => `<div class="sp-line" data-ro="${l.id}"><span class="small">${esc(l.label)}</span><b class="small">${esc(l.word)}</b></div>${l.note ? `<p class="small" style="margin:0" data-ronote="${l.id}">${esc(l.note)}</p>` : ''}`).join('')}
@@ -368,7 +373,7 @@ function renderPlan() {
   ].filter(Boolean);
   const prof = H.withTold(beauty(X.S).hair.profile || {}, X.S);
   const recentFlags = s.scans.filter(x => Date.now() - x.at < 60 * 864e5).flatMap(x => x.flags || []);
-  const plan = SC.scalpPlan({ ...latest, skin: now.skin || null }, prof, { region: H.regionOf({ shopsIn: X.S.profile?.shopsIn, city: X.S.prefs?.prayer?.city }), minor: isMinor(X.S), hasDish: id => !!X.N?.DISH?.[id], flags: [...new Set(recentFlags)], gate: gateNow() });
+  const plan = SC.scalpPlan({ ...latest, skin: now.skin || null }, prof, { region: H.regionOf({ shopsIn: X.S.profile?.shopsIn, city: X.S.prefs?.prayer?.city }), minor: isMinor(X.S), hasDish: id => !!X.N?.DISH?.[id], ...foodRules(X.S, prof.diet), flags: [...new Set(recentFlags)], gate: gateNow() });
   el.innerHTML = resultHTML(tiles, { id: 'sp', title: now.scan ? `Your scalp, ${day(now.scan.at)}` : 'Your scalp', note: 'What was visible in your newest crown or parting photo, compared only with an earlier photo of the same view.' })
     + planHTML(plan, { id: 'sp', title: 'Your scalp plan', lead: 'Built from what you ticked and your Hair page answers.' });
 }

@@ -9,7 +9,7 @@
 //   recorded in REVIEWED below. Until then the member sees them as general information with "ask your doctor".
 // Nothing here is a diagnosis, and nothing here clears anyone for anything: clearance is the member's own statement
 // that a doctor has cleared them.
-import { healthFlagsOf } from './health-profile.js';
+import { phoneFlagsOf } from './health-profile.js';
 import { lifeStage } from './lifestage.js';
 import { impactReady, cardOf, earlyBirth } from './lifestage-card.js'; // 23 Dec 2026 (female brief): the scoped return to running and impact after a birth, and her care team's limits
 import { doctorHold, feverOn, HOLD_TEXT } from './exercise-safety.js'; // 23 Dec 2026: maxTestAllowed (below)
@@ -256,7 +256,7 @@ const earlyBirthOut = x => isLoaded(x) || ['hyrox', 'olympic', 'pilates'].includ
  *            minReps, noMax, noAdd, notes: [member lines], infoNotes: [general-information lines] }
  */
 export function conditionGuards(S, opts = {}) {
-  const f = healthFlagsOf(S), p = S?.profile || {}, age = +(opts.age ?? p.age) || 0;
+  const f = phoneFlagsOf(S), p = S?.profile || {}, age = +(opts.age ?? p.age) || 0;
   let ls = {}; try { ls = lifeStage(S, opts.lifeStage || {}); } catch { /* no life stage */ }
   const cleared = f.has('exerciseCleared') || p.exerciseCleared === true;
   const bpHeart = ['bp', 'cardiac', 'heart', 'bpMeds', 'betaBlockers'].some(k => f.has(k));

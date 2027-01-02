@@ -6,6 +6,7 @@
 //   • Home: one action, one easier option, the reason, "How are you feeling today?" (#stageToday);
 //   • the urgent warning signs, one tap from all three, with no account, network or payment needed (#lcUrgent).
 import { openChange, keepStage } from './lifestage.js';
+import { simple } from './steps.js'; // the short pages members see (QK, 1 Jan 2027)
 import * as LC from './lifestage-card.js';
 import * as SR from './stage-resolver.js';
 import * as SP from './stage-plan.js';
@@ -48,15 +49,16 @@ const URGENT_LINK = '<button type="button" class="linkbtn small" data-lc="urgent
 /* ---------- The card itself (shared by sign-up and Me) ---------- */
 const draft = { picks: [], step: 'card', confirm: null, fu: null, fuVal: null };
 const loadDraft = () => { draft.picks = LC.picksOf(A.S()); draft.step = 'card'; draft.confirm = null; draft.fu = null; draft.fuVal = null; };
-const chipsHTML = () => `<div class="chips-wrap lc-chips" role="group" aria-label="${esc(LC.QUESTION)}">${LC.OPTIONS.map(o => chip('data-lcp', o.id, o.label, draft.picks.includes(o.id))).join('')}</div>`;
+const shortChips = () => LC.SHORT_GROUPS.map(([t, ids]) => `<div class="about-q">${t ? `<b>${esc(t)}</b>` : ''}<div class="chips-wrap lc-chips" role="group" aria-label="${esc(t || LC.SHORT.none)}">${ids.map(id => chip('data-lcp', id, LC.SHORT[id], draft.picks.includes(id))).join('')}</div></div>`).join('');
+const chipsHTML = () => simple() ? shortChips() : `<div class="chips-wrap lc-chips" role="group" aria-label="${esc(LC.QUESTION)}">${LC.OPTIONS.map(o => chip('data-lcp', o.id, o.label, draft.picks.includes(o.id))).join('')}</div>`;
 const consentHTML = () => `<div class="stack lc-consent" id="lcConsent" role="group" aria-label="Use these answers for your plan?"><b>Use these answers for your plan?</b>${LC.CONSENT_LINES.map(l => `<p class="muted small" style="margin:0">${esc(l)}</p>`).join('')}
   ${draft.confirm ? `<p class="small" id="lcConflict" role="status">${esc(draft.confirm)}</p>` : ''}
   <button type="button" class="cta" data-lc="use">${esc(LC.USE_LABEL)}</button><button type="button" class="ghost" data-lc="dont">${esc(LC.DONT_LABEL)}</button><button type="button" class="linkbtn" data-lc="back">Back</button></div>`;
-function followHTML(f) {
+function followHTML(f, named = false) { // named: the question is already the page's heading
   const multi = !!f.multi, cur = draft.fuVal;
   const on = v => (multi ? (cur || []).includes(v) : cur === v);
   const then = f.then && cur && cur !== 'unknown' && cur !== 'skip' ? `<b class="small">${esc(f.then.q)}</b><div class="chips-wrap" role="group" aria-label="${esc(f.then.q)}">${f.then.options.map(o => chip('data-lcfu2', o.v, o.label, draft.fuMore === o.v)).join('')}</div>` : '';
-  return `<div class="stack lc-follow" id="lcFollow" data-fu="${esc(f.id)}"><b>${esc(f.q)}</b><div class="chips-wrap" role="group" aria-label="${esc(f.q)}">${f.options.map(o => chip('data-lcfu', o.v, o.label, on(o.v))).join('')}</div>${then}
+  return `<div class="stack lc-follow" id="lcFollow" data-fu="${esc(f.id)}">${named ? '' : `<b>${esc(f.q)}</b>`}<div class="chips-wrap" role="group" aria-label="${esc(f.q)}">${f.options.map(o => chip('data-lcfu', o.v, o.label, on(o.v))).join('')}</div>${then}
     ${multi || f.then ? '<button type="button" class="cta" data-lc="fuSave">Save</button>' : ''}<button type="button" class="linkbtn" data-lc="fuSkip">Skip</button></div>`;
 }
 /** Handles a tap inside any of the card's views. Returns 'redraw' | 'done' | null. onDone: leave the card. */
@@ -108,17 +110,27 @@ function finishFollow(v) {
 /* ---------- sign-up: the first view of #obHealth ---------- */
 /** Should sign-up show the card now? */
 export const signupDue = () => !!A && LC.askAtSignup(A.S());
+/** The simple sign-up card: answers and permission on one page. Nothing is saved before "Use for my plan". */
+function oneCard() {
+  const c = draft.picks.length ? LC.conflicts(draft.picks) : [];
+  return `<h2 class="display h2" tabindex="-1">${esc(LC.TITLE)}</h2>${shortChips()}
+    ${draft.picks.length ? `<div class="stack lc-consent" id="lcConsent" role="group" aria-label="Use these answers for your plan?">${c.length ? `<p class="small" id="lcConflict" role="status">${esc(c[0].ask)}</p>` : ''}
+      ${LC.CONSENT_LINES.map(l => `<p class="muted small" style="margin:0">${esc(l)}</p>`).join('')}<button type="button" class="cta" data-lc="use">${esc(LC.USE_LABEL)}</button><button type="button" class="ghost" data-lc="dont">${esc(LC.DONT_LABEL)}</button></div>`
+    : `<button class="ghost" type="button" data-lc="skip">${esc(LC.SKIP_LABEL)}</button>`}${URGENT_LINK}`;
+}
 /** Draws the card into box. next(): called when the person leaves it (saved, not saved, or skipped). */
 export function drawSignup(box, next) {
   loadDraft();
   const paint = () => {
     box.innerHTML = draft.step === 'consent' ? `<h2 class="display h2" tabindex="-1">${esc(LC.TITLE)}</h2>${consentHTML()}`
-      : draft.step === 'follow' && draft.fu ? `<h2 class="display h2" tabindex="-1">${esc(LC.TITLE)}</h2>${followHTML(draft.fu)}`
+      : draft.step === 'follow' && draft.fu ? `<h2 class="display h2" tabindex="-1">${esc(simple() ? draft.fu.q : LC.TITLE)}</h2>${followHTML(draft.fu, simple())}`
+      : simple() ? oneCard()
       : `<h2 class="display h2" tabindex="-1">${esc(LC.TITLE)}</h2><div class="about-q"><b>${esc(LC.QUESTION)}</b><span class="muted small">${esc(LC.HINT)}</span>${chipsHTML()}</div>
          <button class="cta" type="button" data-lc="continue">${esc(LC.CONTINUE_LABEL)}</button><button class="linkbtn" type="button" data-lc="skip">${esc(LC.SKIP_LABEL)}</button>${URGENT_LINK}`;
-    box.dataset.lcview = draft.step;
+    box.dataset.lcview = draft.step; A.bar?.(draft.step === 'card' ? 1 : 2);
   };
   box.onclick = e => {
+    if (simple() && e.target.closest('[data-lcp=none]')) { LC.applyNone(A.S(), Date.now()); saved(); delete box.dataset.lcview; return next(); } // one tap, as "None" is on the next two pages
     const r = tap(e, { signup: true });
     if (r === 'redraw') { paint(); if (e.target.closest('[data-lc], [data-lcfu]')) { box.closest('#welcome')?.scrollTo?.(0, 0); box.querySelector('h2')?.focus?.(); } }
     else if (r === 'done') { delete box.dataset.lcview; next(); }
@@ -127,7 +139,7 @@ export function drawSignup(box, next) {
 }
 
 /** Sign-up, for an adult the card is NOT offered to by itself: one quiet link under the conditions question. */
-export const manualLink = S => (LC.manualOffer(S?.profile) && !LC.autoOffer(S?.profile) && ['unasked', 'skipped'].includes(LC.cardState(S)) ? `<button class="linkbtn small" type="button" id="hpLife">${esc(LC.TITLE)} (optional)</button>` : '');
+export const manualLink = S => (!(simple() && S?.profile?.gender === 'man') /* a man is not shown Cycle at sign-up; it stays in Me */ && LC.manualOffer(S?.profile) && !LC.autoOffer(S?.profile) && ['unasked', 'skipped'].includes(LC.cardState(S)) ? `<button class="linkbtn small" type="button" id="hpLife">${esc(LC.TITLE)} (optional)</button>` : '');
 
 /* ---------- Me → Health profile ---------- */
 let editing = false, runOpen = false;

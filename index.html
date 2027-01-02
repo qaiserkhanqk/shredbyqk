@@ -328,6 +328,8 @@
     <!-- 18 Dec 2026 (UX audit, pain → safe route): the way to Rehab no longer sits only inside "Change programme"
          (replacing a programme is not how someone with a sore knee looks for help). Hidden when rehab is already on Training. -->
     <span id="trainEnd" hidden></span>
+    <!-- 1 Jan 2027 (QK): "the end of the page, biomechanics and assessment, like 3 tabs, simple". js/train-scores.js checksHTML. -->
+    <div id="trainChecks" hidden></div>
   </section>
 
   <!-- FOOD -->
@@ -337,6 +339,7 @@
     <p class="muted small" id="foodLangNote" lang="en" dir="ltr" hidden></p>
     <div class="food-cal" id="foodCal" aria-label="Days"></div>
     <div class="card stack" id="foodToday"></div>
+    <div class="card stack" id="foodAllergy" hidden></div><!-- asked once (js/allergy-ask.js, 1 Jan 2027) -->
     <div class="card stack food-care" id="foodCare" hidden></div>
     <!-- 23 Dec 2026 (build 2, nutrition): the day brain's food tips, one line each, each with "Not today" (js/food-tips.js). -->
     <div class="left-bar" id="foodLeftBar" hidden aria-live="off"></div>
@@ -388,6 +391,7 @@
     <div class="card" id="foodPhase" hidden></div>
     <!-- 29 Dec 2026 (js/foodboard-ui.js): goal, the week by day, one tile shape, one page for every number, 30-day squares. -->
     <div class="food-trend" id="foodGoal" hidden></div>
+    <div class="card" id="foodProgram" hidden></div><!-- 1 Jan 2027: this week's targets by day (js/foodboard-ui.js) -->
     <div class="card" id="foodGrid" hidden></div>
     <div class="food-trend" id="foodTrend" hidden></div>
     <div class="stack-s" id="foodDayNote"></div>
@@ -472,6 +476,11 @@
       <button type="button" data-mindview="mental" aria-pressed="true">Mental Health</button>
       <button type="button" data-mindview="brain" aria-pressed="false">Brain Optimisation</button>
     </div>
+    <!-- The front page members land on (js/mind-hub.js, 1 Jan 2027): empty in the long layout. -->
+    <button type="button" class="back" id="mindHubBack" data-mindview="hub">‹ Mind</button>
+    <div id="mindHub" role="group" aria-label="Your scores"></div>
+    <div class="stack" id="mindTiles"></div>
+    <button type="button" class="ghost full" data-go="mindlib" id="mindMore" hidden>More tools</button>
     <!-- Ramadan worship (js/ramadanworship.js, renderRamadanMind in js/app.js): only while Ramadan mode is on or a khatam plan is open. Each card can be pinned to Home. -->
     <div class="stack" id="ramadanMind" hidden>
       <div class="card stack rmd-card" id="ramadanDayCard" hidden></div>
@@ -544,6 +553,8 @@
     <div class="card stack" id="bPrizes" hidden></div>
     <div class="card stack">
       <div class="chip-wrap"><button type="button" class="chip on" data-brange="month">This month · prizes</button><button type="button" class="chip" data-brange="week">This week</button></div>
+      <div class="chip-wrap" id="bScope" hidden><button type="button" class="chip on" data-bscope="all">Everyone</button><button type="button" class="chip" data-bscope="group">My coach's group</button></div>
+      <div id="bApp" hidden></div>
       <p class="small muted" id="bPeriod" style="margin:0"></p>
       <div class="stack" id="bList" style="gap:0"></div>
     </div>
@@ -795,11 +806,11 @@
     <div class="page-head sm-head"><div><h1 class="display h1">Full scan</h1></div></div>
     <div class="card stack" id="osIntro"></div>
     <div class="card stack" id="osResult" hidden></div>
-    <div class="sc-full" id="osCam" role="dialog" aria-label="Posture scanner" hidden>
+    <div class="sc-full" id="osCam" role="dialog" aria-label="Body scanner" hidden>
       <video id="osVideo" class="mirror" playsinline muted></video><canvas id="osFx" aria-hidden="true"></canvas>
       <button type="button" class="sc-x" data-os="close" aria-label="Close">×</button>
       <p class="sc-say" id="osSay" role="status" aria-live="polite"></p>
-      <div class="sc-foot"><div class="sl-dots" id="osDots" aria-hidden="true"></div></div>
+      <div class="sc-foot"><button type="button" class="ghost" data-os="skip" id="osSkip" hidden>Skip</button><div class="sl-dots" id="osDots" aria-hidden="true"></div></div>
     </div>
     <div id="osHost"></div>
   </section>
@@ -918,7 +929,7 @@
     <div class="page-head sm-head"><div><h1 class="display h1">Calm your mind</h1></div><button type="button" class="linkbtn support-top" data-support>Need support?</button></div>
     <button class="cta calm-now" type="button" id="calmNow"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></svg>Calm now</button>
     <div class="card stack" id="calmHistory" hidden><span class="eyebrow">Your sessions</span><div id="calmTrend"></div><details><summary class="linkbtn small">All sessions</summary><div class="list" id="calmList"></div></details></div>
-    <p class="muted" style="margin:0">Or pick what you're feeling. You'll breathe slowly, listen to a short recitation, then make a dua from the Sunnah.</p>
+    <p class="muted calm-pick" style="margin:0">Or pick what you're feeling. You'll breathe slowly, listen to a short recitation, then make a dua from the Sunnah.</p>
     <div class="goal-grid" id="calmGoals" role="group" aria-label="What are you feeling?"></div>
     <div class="card stack" id="calmDetail"></div>
     <button class="cta" type="button" id="calmStart"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>Start Sukoon</button>
@@ -941,6 +952,7 @@
     <div id="cycleRoot" class="stack"></div>
     <!-- 20 Dec 2026 (QK decision L): the one Cycle privacy switch, in Cycle itself. Records are kept either way. -->
     <label class="check small" id="cycleShowRow" hidden><input type="checkbox" id="cycleShow"> Show Cycle on Home and in Longevity</label>
+    <label class="check small" id="cycleDetailsRow" hidden><input type="checkbox" id="cycleDetails"> Show my day and next period on Home</label>
     <p class="muted small" id="cycleShowNote" style="margin:0" hidden>Off: Cycle is not shown on Home or in Longevity. Your records stay on this phone, and Cycle still opens from Me.</p>
   </section>
 
@@ -1172,6 +1184,7 @@
     <div class="card stack" id="weakCard"><div><span class="eyebrow">Weak points</span><h2 class="display h2" id="weakTitle">Checking your lifts</h2></div><div class="stack" id="weakList"></div></div>
     <div class="card stack" id="strengthCard">
       <div class="card-head" style="margin:0"><div><span class="eyebrow">Strength</span><h2 class="display h2" id="stTitle">Your lifts</h2></div><span class="data small" id="stDelta"></span></div>
+      <div class="stack" id="stOne"></div>
       <div class="grid2"><label class="field">Lift<select id="stLift"></select></label><div class="seg" id="stRange" role="group" aria-label="Time range"><button type="button" data-r="1M">1M</button><button type="button" data-r="3M" class="on">3M</button><button type="button" data-r="1Y">1Y</button><button type="button" data-r="ALL">All</button></div></div>
       <div id="stChart"><p class="empty">Log the weight after a set and your strength chart starts here.</p></div>
       <p class="muted small" style="margin:0" id="stNote"></p>
@@ -1446,6 +1459,13 @@
 <div class="ask-bar" id="askBar"><div class="ask-in">
   <button type="button" class="ask-open" id="askOpen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1.1-4.4A8 8 0 1 1 21 12z"/></svg><span>Ask Muhammad anything</span><i class="ask-dot" id="askDot" hidden></i></button>
   <button type="button" class="ask-mic" id="askMic" aria-label="Speak to Muhammad"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
+</div></div>
+<!-- 1 Jan 2027 (QK: Nutrition like MacroFactor): on Nutrition this bar adds food; Muhammad is its last button (js/foodviews.js). -->
+<div class="ask-bar" id="foodDock"><div class="ask-in">
+  <button type="button" class="ask-open" data-dock="search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg><span>Search for a food</span></button>
+  <button type="button" class="ask-mic" data-dock="photo" aria-label="Snap your meal"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg></button>
+  <button type="button" class="ask-mic" data-dock="scan" aria-label="Scan a barcode"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7V4h3M17 4h3v3M20 17v3h-3M7 20H4v-3M8 8v8M12 8v8M16 8v8"/></svg></button>
+  <button type="button" class="ask-mic" data-dock="chat" aria-label="Ask Muhammad"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1.1-4.4A8 8 0 1 1 21 12z"/></svg></button>
 </div></div>
 <div class="tabs">
   <nav aria-label="Main">
@@ -1826,6 +1846,7 @@
     <div class="about-q"><b>How many days a week?</b><div class="ob-scale" id="obDaysN" role="group" aria-label="Days a week"></div></div>
     <div class="about-q" id="obPlaysQ" hidden><b>Do you play a sport regularly?</b><div class="ob-pick" id="obPlaySports" role="group" aria-label="Do you play a sport regularly?"></div></div>
     <div class="about-q" id="obPerWeekQ" hidden><b>How many times a week?</b><div class="ob-scale" id="obPerWeek" role="group" aria-label="Times a week"></div></div>
+    <div class="about-q" id="obLenQ" hidden><b id="obLenT">How long have you been training?</b><div class="ob-pick" id="obLen" role="group" aria-labelledby="obLenT"></div></div>
     <p class="err small" id="obTrainErr" role="alert" hidden></p>
     <button class="cta" type="button" id="obTrainNext">Next</button>
   </div>

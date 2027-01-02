@@ -10,6 +10,7 @@
 // compact strip of at most three measures with usable data (js/homestrip.js; a new client gets an invitation, never
 // empty rings). The eight tiles and their explanations are one tap away under "All scores" (#hsAll), and My standing
 // shows only on request (#hsStandBtn), or as a compact link for a member with a current rank.
+import { homeRow, homeRowHTML } from './cycle/dial.js'; // women: the menstrual cycle, one tap from Home (1 Jan 2027)
 import { scoreTiles, standingView } from './homecard.js';
 import { MAX as WMAX } from './leaderboard.js';
 import { brainScore } from './brain.js';
@@ -27,11 +28,19 @@ const R = 26, C = 2 * Math.PI * R;
 // 27 Dec 2026 (QK: "way too crowded"): one bright empty ring at a time, the next easy one to fill. The other empty rings stay
 // quiet, with no plus. Blood, cycle, mood and genes are never the one that asks.
 const NEXT = ['nutrition', 'sleep', 'workout', 'rec', 'recovery', 'fit', 'fitness', 'brain'];
-export function markNext(list) { const e = r => r.mid === '+', n = NEXT.map(k => list.find(r => r.key === k && e(r))).find(Boolean); return list.map(r => (!e(r) ? r : r === n ? { ...r, cls: ' next' } : { ...r, cls: ' empty', mid: '' })); }
-const ringHTML = r => `<button type="button" class="hs-metric${r.cls || ''}" data-score="${r.key}" ${r.attr} aria-label="${esc(r.label)}"><span class="hs-ring"><svg viewBox="0 0 64 64" aria-hidden="true">${r.parts
+export function markNext(list, rest = false) { const e = r => r.mid === '+', n = NEXT.filter(k => !(rest && k === 'workout')).map(k => list.find(r => r.key === k && e(r))).find(Boolean); return list.map(r => (!e(r) ? r : r === n ? { ...r, cls: ' next' } : { ...r, cls: ' empty', mid: '' })); }
+// 1 Jan 2027 (QK: "why fitness age, biological age, metabolic and brain are not written"): an empty ring says what fills it.
+const FILL = { nutrition: 'Log a meal', workout: 'Train', sleep: 'Add a night', rec: '3 check-ins', recovery: '3 check-ins', fit: 'Quick check', fitness: 'Quick check', bio: 'Blood test', met: '5 checks', brain: 'Play a drill' };
+export const fillWord = (r, rest = false, food = null) => (/^ (next|empty)$/.test(r.cls || '') && !r.word && FILL[r.key] ? { ...r, word: rest === true && r.key === 'workout' ? 'Rest day' : r.key === 'nutrition' && food != null ? food : FILL[r.key] } : r); // a rest or held day never says "Train" (1 Jan 2027)
+/** The ring itself, without its number: also drawn around the pictures on Longevity. */
+export const ringSvg = r => `<svg viewBox="0 0 64 64" aria-hidden="true">${r.parts
   ? r.parts.map((p, i) => `<circle cx="32" cy="32" r="${R}" class="hs-part" data-s="${p}" stroke-dasharray="${(C / 5 - 6).toFixed(1)} ${(C * 4 / 5 + 6).toFixed(1)}" transform="rotate(${-90 + i * 72 + 6} 32 32)"/>`).join('')
-  : `<circle cx="32" cy="32" r="${R}" class="hs-trk"/>${r.fill > 0 ? `<circle cx="32" cy="32" r="${R}" class="hs-val" stroke-dasharray="${(C * Math.min(1, r.fill)).toFixed(1)} ${C.toFixed(1)}" transform="rotate(-90 32 32)"/>` : ''}`}</svg><b class="num${String(r.mid).length > 3 ? ' long' : ''}">${esc(r.mid)}</b></span><span class="hs-name">${esc(r.name)}${r.word ? `<span class="hs-word">${esc(r.word)}</span>` : ''}</span></button>`;
+  : `<circle cx="32" cy="32" r="${R}" class="hs-trk"/>${r.fill > 0 ? `<circle cx="32" cy="32" r="${R}" class="hs-val" stroke-dasharray="${(C * Math.min(1, r.fill)).toFixed(1)} ${C.toFixed(1)}" transform="rotate(-90 32 32)"/>` : ''}`}</svg>`;
+const ringHTML = r => `<button type="button" class="hs-metric${r.cls || ''}" data-score="${r.key}" ${r.attr} aria-label="${esc(r.label)}"><span class="hs-ring">${ringSvg(r)}<b class="num${String(r.mid).length > 3 ? ' long' : ''}">${esc(r.mid)}</b></span><span class="hs-name">${esc(r.name)}${r.word ? `<span class="hs-word">${esc(r.word)}</span>` : ''}</span></button>`;
 /** meta = { pending, standing: link label|null, cycle: null (no link) | 'on' | 'off' (hidden while "Hide details on Home" is on) }. */
+/** Meals are logged and there is still no food score (1 Jan 2027: the ring said "Log a meal" to someone who had): it waits for
+ *  her weight, height and age, or there is no target to score against. null = no meal in the last week. */
+export const foodWord = (S, now = Date.now()) => { const p = S?.profile || {}; return !(S?.food?.log || []).some(e => now - e.at < 7 * 864e5 && e.at <= now) ? null : +p.weightKg > 0 && +p.heightCm > 0 && +p.age > 0 ? '' : 'Your details'; };
 export function renderScores(el, S, now = Date.now(), pre = null, meta = {}) {
   if (!el) return;
   let br = {}; try { br = brainScore(S, now) || {}; } catch (e) { console.warn('brain score', e); }
@@ -48,8 +57,9 @@ export function renderScores(el, S, now = Date.now(), pre = null, meta = {}) {
   const isRec = r => r?.key === 'rec' || r?.key === 'recovery';
   const list = [own('nutrition'), own('workout'), own('sleep'), top.find(isRec), ...top.filter(r => !isRec(r)), own('brain')].filter(Boolean);
   const act = document.activeElement, focused = el.contains(act) ? act?.dataset?.score || act?.id : null;
-  el.innerHTML = `<div class="hs-grid" role="group" aria-label="Your scores">${markNext(list).map(ringHTML).join('')}</div>${meta.pending ? `<span class="small muted">${esc(meta.pending)}</span>` : ''}
-    ${meta.standing || meta.cycle === 'on' ? `<div class="hs-links">${meta.standing ? `<button type="button" class="linkbtn small hs-standbtn" id="hsStandBtn" aria-expanded="${standOpen}" aria-controls="homeStanding">${esc(meta.standing)}</button>` : ''}${meta.cycle ? `<button type="button" class="linkbtn small" id="hsCycleBtn" data-go="cycle"${meta.cycle === 'on' ? '' : ' hidden'}>Cycle</button>` : ''}</div>` : ''}`;
+  el.innerHTML = `<div class="hs-grid" role="group" aria-label="Your scores">${markNext(list, meta.rest).map(r => (document.documentElement.dataset.homesimple === '1' ? fillWord(r, meta.rest, foodWord(S, now)) : r)).map(ringHTML).join('')}</div>${meta.pending ? `<span class="small muted">${esc(meta.pending)}</span>` : ''}
+    ${meta.cyRow ? `<button type="button" class="hs-cy" id="hsCyRow" data-state="${meta.cyRow}"${meta.cyRow === 'start' ? '' : ' data-go="cycle"'}>${homeRowHTML(homeRow(null, { state: meta.cyRow }))}</button>` : ''}
+    ${meta.standing || (!meta.cyRow && meta.cycle === 'on') ? `<div class="hs-links">${meta.standing ? `<button type="button" class="linkbtn small hs-standbtn" id="hsStandBtn" aria-expanded="${standOpen}" aria-controls="homeStanding">${esc(meta.standing)}</button>` : ''}${meta.cyRow ? '' : meta.cycle ? `<button type="button" class="linkbtn small" id="hsCycleBtn" data-go="cycle"${meta.cycle === 'on' ? '' : ' hidden'}>Cycle</button>` : ''}</div>` : ''}`;
   el.onclick = e => {
     if (e.target.closest('#hsStandBtn')) { standOpen = !standOpen; again(); if (lastStand) renderStanding(lastStand.el, lastStand.st, lastStand.opts); return el.querySelector('#hsStandBtn')?.focus({ preventScroll: true }); }
     const lg = e.target.closest('[data-lgring]'); if (lg) { lgMod?.openFromHome(lg.dataset.lgring); document.querySelector('.tabs [data-tab=longevity]')?.click(); setTimeout(() => { const h = document.querySelector('#lgFour h2'); h?.setAttribute('tabindex', '-1'); h?.focus({ preventScroll: true }); }, 60); }
@@ -103,7 +113,7 @@ export function renderScoreCard(el, S, sum, opts = {}) {
   el.classList.remove('dna-card'); el.classList.add('home-score');
   const gridEl = opts.standEl || opts.winsEl ? el : child(el, 'hs-scores');
   const caption = r.state === 'score' ? `Last 7 days · ${r.coverage}` : r.title; // the first step lives in each tile's panel
-  part('grid', () => renderScores(gridEl, S, Date.now(), opts.scores || {}, { caption, pending: r.pending ? `${r.pending} new entr${r.pending === 1 ? 'y' : 'ies'} waiting for the phone's clock` : '', standing: part('link', () => standingLink(sum.standings)) || null, cycle: opts.cycle || null }));
+  part('grid', () => renderScores(gridEl, S, Date.now(), opts.scores || {}, { rest: !!opts.rest, caption, pending: r.pending ? `${r.pending} new entr${r.pending === 1 ? 'y' : 'ies'} waiting for the phone's clock` : '', standing: document.documentElement.dataset.homesimple === '1' ? null /* the leaderboard card says it (js/homeboard.js) */ : part('link', () => standingLink(sum.standings)) || null, cycle: opts.cycle || null, cyRow: opts.cyRow || null }));
   part('standing', () => renderStanding(opts.standEl || child(el, 'hs-standing'), sum.standings, { onBoard: opts.onBoard }));
   const wl = opts.winsEl || child(el, 'hs-winbox');
   wl.hidden = false;

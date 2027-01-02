@@ -6,6 +6,7 @@
 // Pure data and logic, unit tested in tests/foodvoice.test.mjs.
 import { DISHES } from './nutrition.js';
 import { PLACES } from './menus.js';
+import { notFood } from './not-food.js';
 
 // English and Roman Urdu. Some are also food words ("hot", "cold", "drink", "water", "protein"): those count as food
 // when the food list uses them, so "ek cold drink" and "hot dog" are still meals.
@@ -61,6 +62,7 @@ function plural(w, F) {
 }
 
 export function chatter(text) {
+  if (notFood(text)) return true;
   const t = String(text || '').toLowerCase(), F = foodWords();
   const urdu = t.match(/[؀-ۿ]+/g) || [], latin = t.match(/[a-z]+/g) || [];
   if (/\d/.test(t)) return false; // "2 ..." is an amount: let the meal reader decide

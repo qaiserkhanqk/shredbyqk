@@ -54,10 +54,13 @@ for (const avoid of [['nuts'], ['dairy'], ['gluten'], ['nuts', 'dairy', 'gluten'
   check('all three kept out: cola → water only, white bread → oats only', plate.swaps.some(x => x.from === 'cola' && x.to === 'water' && !/lassi/i.test(x.text)) && GG.swapFor(S, 'whitebread')?.text === 'White bread → oats.', plate.swaps);
   check('Apply re-checks: a stale lassi swap is refused', GG.swapFor(S, 'cola').to !== 'lassi');
   check('Add to my plan re-checks: a kept-out food gives no chip', GG.planChipFor(S, 'dahi') === null && GG.planChipFor(S, 'almond') === null);
-  check('the gut plan leaves out fermented dairy when dairy is kept out', !GUT.gutPlan(S).food.some(x => x.id === 'fermented') && GUT.gutPlan({ profile: { age: 36 } }).food.some(x => x.id === 'fermented'));
+  check('the gut plan leaves out fermented dairy when dairy is kept out', !GUT.gutPlan(S).food.some(x => x.id === 'fermented') && GUT.gutPlan({ profile: { age: 36 }, food: { allergyState: 'none', allergyAt: 1 } }).food.some(x => x.id === 'fermented'));
 }
 check('unknown ingredients: with any rule set, a food the table cannot read is never suggested', GG.suggestable(person({ avoid: ['sesame'], noTags: [] }), 'podina') === false && GG.suggestable(person({ avoid: ['sesame'], noTags: [] }), 'garlic') === true);
-check('no rules: everything may be suggested (unchanged)', GG.suggestable(person({}), 'almond') && GG.nextIdea(person({}), GG.week(person({}), { now, tz }), { now }).text === 'Add a small handful of nuts, or a spoon of alsi seeds on your dahi.');
+// 1 Jan 2027 (QK's allergy question): not answered no longer reads as "no allergies", so this member has answered None.
+const saidNone = () => { const S = person({}); S.food = { ...(S.food || {}), allergyState: 'none', allergyAt: 1 }; return S; };
+check('no rules: everything may be suggested (unchanged)', GG.suggestable(saidNone(), 'almond') && GG.nextIdea(saidNone(), GG.week(saidNone(), { now, tz }), { now }).text === 'Add a small handful of nuts, or a spoon of alsi seeds on your dahi.');
+check('not answered: nuts are not suggested', !GG.suggestable(person({}), 'almond'));
 check('plan answers count too (onboarding exclusions)', GG.suggestable({ food: { planAnswers: { avoid: [], noTags: ['dairy'] } } }, 'dahi') === false);
 check('free recording stays: a kept-out food can still be ticked as eaten', (() => { const S = person({ avoid: ['dairy'], noTags: [] }); GG.toggle(S, 'ferment', 'dahi', { now, tz }); return GG.week(S, { now, tz }).fermentDays.length === 1; })());
 check('no all-clear or medical wording in any idea or swap', [GG.nextIdea(person({ avoid: ['nuts', 'dairy', 'gluten'], noTags: [] }), undefined, { now })?.text || '', ...GG.plate(['naan', 'cola', 'whitebread', 'rice'], person({ avoid: ['dairy'], noTags: [] })).swaps.map(s => s.text)].every(t => !BANNED.test(t)));

@@ -102,7 +102,8 @@ const S = { profile: { age: 28 }, health: { data: { nights, nightly: { hrv_sdnn:
 
 /* ---------- 5. habit scores and practice results are labelled as that ---------- */
 { const ui = src('brainui.js'), home = src('homecard.js');
-  ok(/Scores habits, not game points, and doesn't measure how well your brain works\./.test(ui), 'the Brain score card says it scores habits and does not measure the brain');
+  // 1 Jan 2027: the short Mind page says the same in fewer words; both must say it.
+  ok(/Scores habits, not game points, and doesn\\?'t measure how well your brain works\./.test(ui) && /Scores your habits\. It doesn\\?'t measure how well your brain works\./.test(ui), 'the Brain score card says it scores habits and does not measure the brain');
   ok(/Game practice; not a test of brain health/.test(ui), 'a game result is called game practice');
   ok(/None of this diagnoses or treats any condition\./.test(ui), 'the screen says it names no condition');
   ok(/label: `Brain habits, /.test(home), 'the Home tile is read out as "Brain habits"');

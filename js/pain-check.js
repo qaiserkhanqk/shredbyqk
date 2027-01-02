@@ -43,6 +43,11 @@ export function reportPain(S, area, now) {
   const P = (S.profile.painCheck ||= {}); P[a] = { ...(P[a] || {}), dueAt: now }; delete P[a].held;
   return a;
 }
+/** Before a pain is cleared (js/limits.js clearPain): safety questions due only because of the sign-up answer are written down
+ *  as due, so clearing the area never skips them. Holds already live in painCheck and are not touched. (1 Jan 2027) */
+export function keepQuestions(S, opts = {}) {
+  const d = painDue(S, opts); return d && !S.profile.painCheck?.[d.area]?.dueAt ? reportPain(S, d.area, Date.now()) : null;
+}
 /** Record the answers. A clean result, or the person's own record that they were checked, takes the area off the list. */
 export function recordPainCheck(S, area, res, now) {
   const a = areaLabel(area); if (!a || res?.unanswered) return null;

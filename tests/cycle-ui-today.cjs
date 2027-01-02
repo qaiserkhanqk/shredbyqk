@@ -41,13 +41,14 @@ const day = n => { const d = new Date(); d.setDate(d.getDate() + n); return `${d
     if (!t) return null;
     const cards = [...document.querySelectorAll('#cycleRoot > *')].filter(e => e.getBoundingClientRect().height > 0);
     return { line: q('#cyTodayLine').textContent, btn: q('#cyTodayBtn')?.textContent || null, other: t.querySelector('[data-act=tickOpen]')?.textContent || null,
-      text: t.textContent.replace(/\s+/g, ' '), index: cards.indexOf(t), top: Math.round(t.getBoundingClientRect().top), h: innerHeight };
+      text: t.textContent.replace(/\s+/g, ' '), index: cards.indexOf(t), before: cards.slice(0, cards.indexOf(t)).map(e => e.id || e.className).join(), top: Math.round(t.getBoundingClientRect().top), h: innerHeight };
   });
   try {
     { // A brand-new log: nothing to estimate from, and one button.
       const { c, p } = await page();
       const t = await block(p);
-      check('new user: the Today block is second on the screen, under the prototype line', t && t.index === 1 && t.top < t.h / 2, JSON.stringify(t));
+      // 1 Jan 2027, deliberate (QK: scores first): her three numbers come between them in this long layout. Nothing else may.
+      check('new user: only the not-contraception line and her numbers stand above the Today block', t && t.before === 'cy-banner,cyNumbers' && t.top < t.h / 2, JSON.stringify(t));
       check('new user: it says there is no estimate yet, with one button', /No estimate yet/.test(t.line) && t.btn === 'My period started today' && t.other === 'Pick days', JSON.stringify(t));
       await p.click('#cyTodayBtn'); await p.waitForTimeout(700);
       const ps = await periods(p);

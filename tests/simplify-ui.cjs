@@ -18,18 +18,20 @@ const check = (n, v, d) => { v ? ok++ : bad++; console.log(`${v ? 'ok  ' : 'FAIL
   const seed = await eightWeeks(); seed.plan.days = [...new Set([...seed.plan.days, new Date(WHEN).getDay()])];
   const today = new Date(WHEN).toDateString(); seed.readiness = (seed.readiness || []).filter(x => new Date(x.at).toDateString() !== today); // how you feel is still open today
   await p.goto('https://shred.local/', { waitUntil: 'domcontentloaded', timeout: 60000 }); await p.waitForSelector('#welcome', { state: 'visible', timeout: 45000 });
-  await p.evaluate(s => localStorage.setItem('shred_qk_v1', s), JSON.stringify(seed)); await p.reload({ waitUntil: 'domcontentloaded', timeout: 60000 }); await p.waitForFunction(() => window.__shred && document.querySelector('#st-today .st-primary'), null, { timeout: 45000 }); await wait(1200);
+  await p.evaluate(s => localStorage.setItem('shred_qk_v1', s), JSON.stringify(seed)); await p.reload({ waitUntil: 'domcontentloaded', timeout: 60000 }); await p.waitForFunction(() => window.__shred && document.querySelector('#readyCard [data-feel]')?.checkVisibility() && document.querySelector('#scoreCard .hs-metric'), null, { timeout: 45000 }); await wait(1200);
   const part = async (name, f) => { try { await f(); } catch (e) { { const l = e.message.split('\n'), k = l.filter(x => /Timeout|waiting for loc|intercepts/.test(x)).slice(0, 3); check(`${name}: ran to the end`, false, k.length ? k : l.slice(0, 3)); } } };
 
   await part('Home', async () => {
-    check('Home: Great, OK and Rough on the first card', (await p.$$('#st-today [data-st-feel]')).length === 3 && await inView('#st-today [data-st-feel=ok]'));
-    check('Home: the question is asked once', !(await p.isVisible('#readyCard .feel')));
+    // 1 Jan 2027, deliberate (QK: no workout on Home; the check-in is its own card under the twin and the leaderboard). The same checks, there.
+    check('Home: no workout on it', !(await p.isVisible('#today .st-primary')) && !(await p.isVisible('#today #nextCard')));
+    check('Home: Great, OK and Rough on the check-in card', (await p.$$eval('#readyCard [data-feel]', e => e.filter(x => x.checkVisibility()).length)) === 3);
+    check('Home: the question is asked once', (await p.$$eval('#today [data-feel=ok], #today [data-st-feel=ok]', e => e.filter(x => x.checkVisibility()).length)) === 1);
     check('Home: at most one ring asks', (await p.$$('#scoreCard .hs-metric.next')).length <= 1);
     check('Home: the asking ring is never blood, metabolic or genes', !(await p.$('#scoreCard .hs-metric.next:is([data-score=bio], [data-score=met])')));
-    await p.click('#st-today [data-st-feel=rough]'); await wait(500);
+    await p.click('#readyCard [data-feel=rough]'); await wait(500);
     check('Home: one tap saves how you feel', await S('S => S.readiness.at(-1)?.feel === "rough"'));
-    check('Home: the question goes once it is answered', !(await p.$('#st-today [data-st-feel]')));
-    check('Home: the easier session is offered there, not applied', !(await S('S => S.readyOffer')) && (await p.isVisible('#readyOffer') || await p.isVisible('#st-today [data-st-easier]')));
+    check('Home: the question goes once it is answered', !(await p.isVisible('#readyCard .feel')) && !(await p.isVisible('#st-today [data-st-feel]')));
+    check('Home: the easier session is offered there, not applied', !(await S('S => S.readyOffer')) && (await p.isVisible('#readyOffer')));
     await p.click('#scoreCard [data-score=nutrition]'); await wait(600);
     check('A ring opens its page with "‹ Home" on top', (await p.textContent('#food > .back')).trim() === '‹ Home' && await p.isVisible('#food > .back'));
     await p.click('#food > .back'); await wait(500); check('…and Back returns to Home', await p.isVisible('#today'));
@@ -37,21 +39,27 @@ const check = (n, v, d) => { v ? ok++ : bad++; console.log(`${v ? 'ok  ' : 'FAIL
   });
   await part('Nutrition', async () => {
     await tab('food'); check('Nutrition from the tab has no Back', !(await p.isVisible('#food > .back')));
-    check('Nutrition: the add bar sits right under the numbers', await p.evaluate(() => { const v = [...document.querySelectorAll('#food > *')].filter(e => e.checkVisibility() && e.getBoundingClientRect().height > 2).map(e => e.id); return v.indexOf('foodAddBar') === v.indexOf('foodToday') + 1; }));
-    check('Nutrition: water and a usual meal are on the first screen', await inView('#foodDaily [data-water="1"]') && await inView('#foodQuick button'));
-    await p.click('#foodDaily [data-water="1"]'); await wait(300); check('Nutrition: water is one tap', !/^0 L/.test((await p.textContent('#foodDaily')).replace(/^\s*Water\s*/i, '')));
-    await p.click('#foodSettings > summary'); await wait(200);
+    // 1 Jan 2027, deliberate (QK: Nutrition like MacroFactor, js/foodviews.js): adding food is the bar above the tabs; the day's food follows the numbers.
+    await p.click('#foodAllergy [data-alg=none]'); await wait(300); // 1 Jan 2027, deliberate (QK: ask food allergies once): the question sits there until it is answered
+    check('Nutrition: the day\'s food follows the numbers, and the add bar is in reach', await p.evaluate(() => { const v = [...document.querySelectorAll('#food > *')].filter(e => e.checkVisibility() && e.getBoundingClientRect().height > 2).map(e => e.id).filter(x => x !== 'foodTips'); return v.indexOf('foodLogPage') === v.indexOf('foodToday') + 1 && document.querySelector('#foodDock').checkVisibility(); }), await p.evaluate(() => [...document.querySelectorAll('#food > *')].filter(e => e.checkVisibility()).map(e => e.id + ':' + Math.round(e.getBoundingClientRect().height)).join()));
+    await p.click('[data-dock=search]'); await wait(400); check('Nutrition: a usual meal is one tap from the add bar', await inView('#foodQuick button')); await p.click('#foodAddPage > summary'); await wait(300); // water sits under the day's food
+    await p.click('#foodExtra > summary'); await wait(300); await p.click('#foodDaily [data-water="1"]'); await wait(300); check('Nutrition: water is one tap from its row' /* 1 Jan 2027: was on the page itself; the row shows the amount */, !/^0 L/.test((await p.textContent('#foodDaily')).replace(/^\s*Water\s*/i, '')));
+    await p.click('#foodExtra > summary'); await wait(300); check('…and its cross goes back to Today', await p.evaluate(() => !document.querySelector('#foodExtra').open && document.querySelector('[data-fview=today]').checkVisibility()));
+    await p.click('[data-fview=plan]'); await wait(200); await p.click('#foodSettings > summary'); await wait(200);
     check('Nutrition: one home for food settings', await p.evaluate(() => ['#foodTargets', '#foodPrefs', '#foodBowls', '#foodMemory'].every(q => { const e = document.querySelector(q); return !e || e.closest('#foodSettings'); })));
     await p.click('#foodSettings > summary'); check('Nutrition: nothing runs past the edge', await wide());
   });
   await part('Longevity', async () => {
-    await tab('longevity'); check('Longevity: nine or more checks, first on the page', (await p.$$('#lgAssess .lg-as')).length >= 9 && await inView('#lgAssess .lg-as'));
+    await tab('longevity'); // 1 Jan 2027, deliberate (QK: one scan leads, then four big rings; the other checks under "More checks")
+    check('Longevity: four big rings first, and the scan', await inView('#lgAssess .lg-big') && (await p.$$('#lgAssess .lg-big')).length === 4 && await p.isVisible('#lgOneScan'));
     check('Longevity: at most one suggestion', (await p.$$('#lgNext')).length <= 1);
     await p.click('#lgMore > summary'); check('Longevity: the rest behind "More checks"', (await p.$$('#lgMore .lg-as')).length >= 3);
     check('Longevity: a check worth a look is never folded', !(await p.$('#lgMore .lg-as.look')));
   });
   await part('Mind', async () => {
-    await tab('brain'); for (const [n, s] of [['Help now', '#brain > .mind-quick [data-go=help]'], ['I need help now', '#mhCard .mh-list [data-mhopen=help]'], ['Reach someone I trust', '#mhCard .mh-list [data-mhopen=person]']]) check(`Mind: "${n}" is on the first screen`, await inView(s));
+    await tab('brain'); check('Mind: "Help now" is on the first screen', await inView('#brain > .mind-quick [data-go=help]'));
+    await p.click('#mindHub [data-mindview=mental]'); await wait(600); // 1 Jan 2027, deliberate (QK: a simple front page): Mental Health is one tap in, with Help now still on top
+    for (const [n, s] of [['Help now', '#brain > .mind-quick [data-go=help]'], ['I need help now', '#mhCard .mh-list [data-mhopen=help]'], ['Reach someone I trust', '#mhCard .mh-list [data-mhopen=person]']]) check(`Mental Health: "${n}" is on the first screen`, await inView(s));
     await p.click('#mhMore > summary'); check('Mind: every tool is still there', (await p.$$('#mhCard [data-mhopen]')).length === 7, (await p.$$('#mhCard [data-mhopen]')).length);
     await p.click('#mhMore > summary'); check('Mind: the mood faces need no extra tap', await p.isVisible('#moodMind .mood-face'));
     await p.click('#brain > .mind-quick [data-go=help]'); await wait(400); check('Mind: Help now opens the call buttons in one tap', await p.isVisible('#helpCall .help-call'));

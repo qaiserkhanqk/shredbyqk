@@ -81,7 +81,7 @@ function weeklyReport(S, ws, { lib = {}, now = null, held = null, trained = [] }
   const rb = rf ? periodFigures(S, { cadence: 'week', at: ws - 7 * DAY + DAY / 2, asOf: now ?? Date.now() }) : null;
   // pain and before: the mean of the recorded pain-during-exercise answers this week and the week before (null when none).
   const rehab = rf && (rf.sessions || rf.checkins) ? { start: rf.start, sessions: rf.sessions, checkins: rf.checkins, pain: rf.pain?.mean ?? null, before: rb?.pain?.mean ?? null, range: rf.pain } : null;
-  const f = S.food?.log?.length ? foodReport({ log: S.food.log, water: S.food.water, steps: S.food.steps, weights: [...(S.food.weights || []), ...(S.scans || []).filter(x => x.weight).map(x => ({ at: x.at, kg: +x.weight }))], sessions: all, profile: S.profile || {}, now: end }) : null;
+  const f = S.food?.log?.length ? foodReport({ food: S.food, log: S.food.log, water: S.food.water, steps: S.food.steps, weights: [...(S.food.weights || []), ...(S.scans || []).filter(x => x.weight).map(x => ({ at: x.at, kg: +x.weight }))], sessions: all, profile: S.profile || {}, now: end }) : null;
   const food = f ? { logged: f.logged, enough: f.enough, wins: f.wins || [], focus: f.focus?.[0]?.title || null, protein: f.avg?.protein, target: f.target } : null;
   const fa = liveFitAge(visibleTests(S,end), all, end);
   const fitness = fa ? { fitnessAge: fa.fitnessAge, at: fa.at, age: fa.age, lapsed: fa.lapsed, ...memberGroup(fa) } : sc.fitness?.age != null ? { fitnessAge: sc.fitness.age, age: sc.fitness.actualAge } : null;

@@ -17,6 +17,7 @@
 //   logged in Dubai stays on its Dubai date after a trip to Lahore; periods never move because the phone moved.
 // Missing is not zero: a week with no source at all is "no record", never "0 walks".
 import { keyOf, addDays, mondayOf, occurred } from './evidence.js';
+import { ACTIVITIES, label } from './outside.js';
 
 export const ACTS_VERSION = 1;
 const MIN = 60e3;
@@ -290,4 +291,27 @@ export function nextWalkAt(S, now = Date.now(), { tz } = {}) {
   const walkedToday = recent.some(w => w.localDate === keyOf(now, tz));
   if (walkedToday || d.getTime() - now < 30 * MIN) d.setDate(d.getDate() + 1);
   return d.getTime();
+}
+
+/* ---------- Any activity, by hand or from the watch (1 Jan 2027) ---------- */
+/** Add one activity. A walk is stored as a walk (logWalk), everything else beside it in S.acts.log. Null when it cannot be right. */
+export function logActivity(S, { activity, start, mins, tz, now = Date.now() } = {}) {
+  if (activity === 'walking') return logWalk(S, { start, mins, tz, now });
+  start = num(start); mins = num(mins);
+  if (!ACTIVITIES[activity] || start == null || mins == null || mins < WALK_MIN || mins > 720 || occurred(start, now) !== 'ok') return null;
+  const e = { id: newId(now), kind: 'activity', activity, start, mins: Math.round(mins), tz: tz || null, at: now };
+  const A = (S.acts ||= {}); (A.log ||= []).push(e); return e;
+}
+/** Every activity outside the app's own workouts: Apple Health's list plus the ones added by hand, each real one once (the watch copy wins). */
+export function activities(S = {}, { now = Date.now() } = {}) {
+  const seen = S.outside || [], hand = (S.acts?.log || []).filter(e => e?.kind === 'activity' && !e.demo).map(e => ({ id: `log:${e.id}`, activity: e.activity, start: e.start, end: e.start + e.mins * MIN, mins: e.mins }));
+  for (const w of (S.acts?.log || []).some(e => e?.kind === 'walk') ? walks(S, { now, meals: false }) : []) if (w.sources.includes('phone') && !w.sources.includes('health')) hand.push({ id: w.members.find(m => m.startsWith('log:')), activity: 'walking', start: w.start, end: w.end, mins: w.mins });
+  const own = hand.filter(h => !seen.some(w => w.activity === h.activity && sameWalk(w, h))).map(h => ({ ...h, label: label(h.activity), kcal: null, source: null, hand: true }));
+  return own.length ? [...seen, ...own].sort((a, b) => b.start - a.start) : seen;
+}
+/** Take out one added by hand. */
+export function removeActivity(S, id, now = Date.now()) {
+  const L = S.acts?.log || [], i = L.findIndex(e => `log:${e.id}` === id); if (i < 0) return false;
+  if (L[i].kind === 'walk') { const w = walks(S, { now, meals: false }).find(x => x.members.includes(id)); return !!(w && editWalk(S, w, { deleted: true }, now)); }
+  L.splice(i, 1); return true;
 }

@@ -67,6 +67,8 @@ A project already exists (`shred-qk`, Mumbai, free plan, made 14 December 2026; 
    | 24 | `20261226_rank_exact.sql` |
    | 25 | `20261227_ai_usage.sql` |
 
+   `20270101_app_board.sql` (the leaderboard for everyone) is **not** in this list: it is step 9 of this part, last.
+
    **Rule:** any time `schema.sql` is run again, run all 25 again straight after it. `schema.sql` on its own puts
    back older versions of some functions.
 4. **Check 1: nobody signed out can call anything.** New query, paste, run:
@@ -95,6 +97,28 @@ A project already exists (`shred-qk`, Mumbai, free plan, made 14 December 2026; 
    result). A pass reads `LIVE-RESULT pass`. **(never run on this project)**
 7. Turn on email codes and your own email sender: `supabase/README.md` section 3.
 8. Make yourself the coach: `supabase/README.md` section 4.
+
+9. **Last: the leaderboard for everyone** (`20270101_app_board.sql`). Without the security step it stops with "STOP. Nothing was
+   changed". If `schema.sql` and the 25 are ever run again, run it again after them. To undo only this:
+   `supabase/migrations/rollback/20270101_app_board_down.sql`.
+
+**The short way for 3 (updates 6 to 25), 4, 5 and 9, added 1 January 2027.** `node tools/leaderboard-switch-on.mjs <folder>` writes five
+files: look first, save a copy, switch on, final check, undo. The switch-on file is updates 6 to 25 and then the leaderboard, in
+one transaction: everything works or nothing changes. Only for the project as it was on 31 December 2026 (`state-2026-12-31.md`).
+Step 0.2 (the lawyer) and check 3 still apply. Tested on a practice copy: `tests/leaderboard-switch-on.pglite.mjs`.
+
+**What version 351 starts sending once updates 6 to 25 are in** (it syncs only for a signed-in member connected to a coach,
+`js/app.js:4722`; line numbers are those of `claude/v351`):
+
+| New on the server | Where | Health information? |
+|---|---|---|
+| Family history condition names, only if the member approved sharing them with the coach | `js/sync.js:497` | **Yes, new** |
+| Weekly points and their parts for coached members who have not joined the coach's board (today only those who joined) | `js/sync.js:421` | Partly: points for sleep, recovery, food |
+| Set edits and deletions, with a random device id | `js/sync.js:224` | Training records, already sent in an older form |
+| The coach-board choice, lock-screen choice, AI food yes or no, a key on chat messages | `js/sync.js:171`, `:500`, `js/app.js:4590`, `js/sync.js:145` | No |
+
+Already sent today, without the updates: food days, sleep, pain flags, blood plan, care summary, readiness, and rehab if shared
+(`js/sync.js:372`, `:436`, `:434`, `:442`, `:507`, `:439`). So the question in step 0.2 is open now, not only after the updates.
 
 **To undo step 18 only:** `supabase/migrations/rollback/20261223_hardening_down.sql`. It deliberately does not
 re-open functions to signed-out visitors.

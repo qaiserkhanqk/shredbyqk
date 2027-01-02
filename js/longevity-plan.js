@@ -9,6 +9,7 @@
 // marked as our judgement in their source. Cosmetic and lifestyle advice only: no medicine is ever suggested here
 // (compliance review, 9 Dec 2026; MEDICINE_INGREDIENTS in js/beauty/evidence.js); medicines go to "See a doctor".
 // Pure: returns HTML strings, no DOM. Tested by tests/longevity-plan.test.mjs.
+import { simple } from './steps.js';
 import { testOpen } from './ux-fold.js';
 import { evidenceCard, rank, LEVELS } from './beauty/evidence.js';
 
@@ -65,8 +66,10 @@ export function planHTML(plan, { id = 'lp', title = 'Your plan', lead = '', fold
   const parts = PARTS.filter(p => t[p.id].length).map(p => `<section class="lp-part" data-lppart="${p.id}">
       <div class="lp-head"><span class="lp-icon" aria-hidden="true">${p.icon}</span><b>${esc(p.title)}</b><span class="muted small">${t[p.id].length}</span></div>
       <div class="stack" style="gap:6px">${t[p.id].map(evidenceCard).join('')}</div></section>`).join('');
+  // 1 Jan 2027 (QK: "fewer words inside"): the block and its first line are always in view, the other signs one tap under it.
+  const li = d => `<li class="small">${esc(d)}</li>`, more = simple() && t.doctor.length > 2 ? t.doctor.slice(1) : [];
   const doc = t.doctor.length ? `<section class="lp-doctor" data-lppart="doctor"><b>${esc(doctorTitle)}</b>
-      <ul class="sk-list">${t.doctor.map(d => `<li class="small">${esc(d)}</li>`).join('')}</ul></section>` : '';
+      <ul class="sk-list">${(more.length ? t.doctor.slice(0, 1) : t.doctor).map(li).join('')}</ul>${more.length ? `<details class="lp-more"><summary class="linkbtn">${more.length} more signs</summary><ul class="sk-list">${more.map(li).join('')}</ul></details>` : ''}</section>` : '';
   return `<div class="card lp-plan" id="${esc(id)}Plan" data-lpcount="${n}">
     ${fold && n ? `<details class="lp-fold"${testOpen() ? ' open' : ''}><summary><b>${esc(title)}</b> <span class="muted small">${n} step${n === 1 ? '' : 's'}</span></summary><div class="stack" style="margin-top:10px">${parts}</div></details>`
     : `<div class="card-head"><b>${esc(title)}</b><span class="muted small">${n} step${n === 1 ? '' : 's'}</span></div>`}

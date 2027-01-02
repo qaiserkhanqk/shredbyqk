@@ -6,6 +6,7 @@ import { lgModel, heartInputs, syncBpUrgent, confirmDraw, ageHint, addToDraw, me
 import * as H from './lg-history.js'; // 26 Dec 2026: one dated history per assessment
 import * as FQ from './fit-ui-parts.js';
 import { pregnantNow, birthNow } from './lifestage.js';
+import { simple, stepThrough } from './steps.js'; // 1 Jan 2027: one question at a time
 import * as PHYS from './lg-phys-ui.js'; // 26 Dec 2026: the short guided physical check
 import { physOn } from './lg-physical.js';
 import { activityGate } from './activity-gate.js';
@@ -83,6 +84,9 @@ function strip(m) {
   // 28 Dec 2026: what is saved is always shown, with its date, so nobody is asked for a result the app already has.
   const have = k => (labs[k] ? `${labs[k].value} ${labs[k].unit}, ${fmtDate(labs[k].date)}` : k === 'waist' && mm.waistCm != null ? `${mm.waistCm} cm${mm.waistDate ? `, ${fmtDate(mm.waistDate)}` : ''}` : k === 'bp' && mm.bp?.sys ? `${mm.bp.sys}/${mm.bp.dia ?? '?'}${mm.bp.date ? `, ${fmtDate(mm.bp.date)}` : ''}` : '');
   const why = k => (m.metFar?.[k] ? 'more than 30 days from your blood test' : c[k].by === 'after-birth' ? 'not judged after a birth' : c[k].by === 'treatment-unknown' ? 'waiting for your answer' : c[k].by === 'reference-unknown' ? 'choose a waist reference' : have(k) ? 'needs its date and where it was measured' : 'add');
+  // 1 Jan 2027 (QK: "make metabolic health easy"): a missing row is the button that fills it.
+  if (simple()) return `<ul class="lg4-strip lg4-rows" aria-label="Five metabolic checks">${L.MET_CRITERIA.map(k => { const done = word[c[k].status], own = k === 'waist' || k === 'bp';
+    return `<li data-s="${c[k].status}"><span class="lg4-dot" aria-hidden="true">${c[k].status === 'flagged' ? '!' : c[k].status === 'clear' ? '✓' : ''}</span><span>${esc(L.MET_LABEL[k])}${have(k) ? `<br><span class="small muted">${esc(have(k))}</span>` : ''}${!done && have(k) ? `<br><span class="small">${esc(why(k))}</span>` : ''}</span><button type="button" class="linkbtn" ${own ? `data-lg4add="${k}"` : 'data-go="bloods"'} aria-label="${esc(`${done || have(k) ? 'Change' : 'Add'} ${L.MET_LABEL[k]}`)}">${done ? word[c[k].status] : have(k) ? 'Change' : 'Add'}</button></li>`; }).join('')}</ul>`;
   return `<ul class="lg4-strip" aria-label="Five metabolic checks">${L.MET_CRITERIA.map(k => `<li data-s="${c[k].status}"><span class="lg4-dot" aria-hidden="true">${c[k].status === 'flagged' ? '!' : c[k].status === 'clear' ? '✓' : '?'}</span><span>${esc(L.MET_LABEL[k])}: ${word[c[k].status] || why(k)}${have(k) ? `<br><span class="small muted">${esc(have(k))}</span>` : ''}</span></li>`).join('')}</ul>`;
 }
 /** One result as a ring (QK, 26 Dec 2026). The ring fills with what is measured, never with "good health"; the five
@@ -300,7 +304,7 @@ function fitDetail(m, S, gate) {
   const c = m.fitNow, rec = fitEdit ? c.history.find(r => r.id === fitEdit) : null, from = rec || c.record || c.previous, i0 = from?.inputs || {};
   const wo = i0.waistCm == null ? waistOffer(S) : null, i = { ...i0, waistCm: i0.waistCm ?? wo?.cm ?? null, age: i0.age ?? (Number.isInteger(+S.profile?.age) && S.profile?.age ? +S.profile.age : null) };
   const num = (id, label, v, extra = '') => `<label class="field">${label}<input id="${id}" type="number" inputmode="decimal" value="${v ?? ''}" ${extra}></label>`;
-  const form = m.fit.status === 'ineligible' ? '' : !FQ.canSave() ? `<p class="small" id="lg4FitPaused">${esc(FQ.READ_ONLY)}</p>` : `${rec ? `<p class="small" id="lg4FitEditing"><b>Correcting your check from ${esc(fmtDate(rec.day))}.</b> The date stays the same.</p>` : from ? `<p class="small muted" data-fitfrom>Filled in from ${esc(fmtDate(from.day))}. Change anything that is different today.</p>` : '<p class="small">Your waist, your pulse and one question. No hard exercise test needed.</p>'}
+  const form = m.fit.status === 'ineligible' ? '' : !FQ.canSave() ? `<p class="small" id="lg4FitPaused">${esc(FQ.READ_ONLY)}</p>` : `${rec ? `<p class="small" id="lg4FitEditing"><b>Correcting your check from ${esc(fmtDate(rec.day))}.</b> The date stays the same.</p>` : from ? `<p class="small muted" data-fitfrom>Filled in from ${esc(fmtDate(from.day))}. Change anything that is different today.</p>` : simple() ? '' : '<p class="small">Your waist, your pulse and one question. No hard exercise test needed.</p>'}
     <div class="grid2">${num('lg4FAge', rec ? 'Your age then' : 'Your age today', i.age, 'min="20" max="110" step="1"')}${num('lg4FWaist', 'Waist (cm), tape at the navel', i.waistCm)}${num('lg4FRhr', 'Resting pulse, sitting 5 min', i.rhr)}</div>${waistNote(wo)}
     ${FQ.questionHTML('lg4F', i0.activity)}
     <p class="small" id="lg4FitErr" role="alert" style="margin:0"></p>
@@ -327,7 +331,7 @@ function metDetail(m, S) {
     ${r.status === 'ineligible' ? `<p>${r.reason === 'pregnancy' ? 'The five checks are not used during pregnancy. Your results stay in Blood results.' : 'The five checks are for adults.'}</p>` : `<p><b>${esc(r.detail?.label || (r.status === 'needs-confirmation' ? 'Your blood results are here' : 'Add your results'))}</b></p>${strip(m)}`}
     ${r.status === 'ineligible' ? '' : metMedicineHTML(m)}
     ${r.detail?.review ? '<p>Worth going through with a doctor.</p>' : ''}
-    <details class="fold" id="lg4MetForm"${mm0.waistCm == null && !mm0.bp?.sys ? ' open' : ''}><summary>My numbers</summary><div class="grid2">
+    <details class="fold" id="lg4MetForm"${mm0.waistCm == null && !mm0.bp?.sys && !simple() ? ' open' : ''}><summary>My numbers</summary><div class="grid2">
       <label class="field">Waist reference<select id="lg4Region"><option value="">Not sure</option><option value="south-asian"${(mm.region || refStart) === 'south-asian' ? ' selected' : ''}>South Asian</option><option value="middle-east"${mm.region === 'middle-east' ? ' selected' : ''}>Middle Eastern</option></select></label>
       <label class="field">Waist (cm)<input id="lg4MWaist" type="number" inputmode="decimal" value="${mm.waistCm ?? ''}"></label><label class="field">Waist date<input id="lg4MWaistD" type="date" max="${day0}" value="${mm.waistDate || (mm.waistCm == null ? day0 : '')}"></label>
       <label class="field">Blood pressure top<input id="lg4Sys" type="number" value="${mm.bp?.sys ?? ''}"></label><label class="field">Bottom<input id="lg4Dia" type="number" value="${mm.bp?.dia ?? ''}"></label>
@@ -352,7 +356,7 @@ function recDetail(m) {
 
 /* -------------------------------------------------------------------- render -------------------------------------------------------------------- */
 /** Open one part from outside the panel (the page's one leading action, js/lg-lead.js). */
-let homeward = false, fresh = false; // opened from a ring on Home: Back returns there
+let fitSteps = null, homeward = false, fresh = false; // opened from a ring on Home: Back returns there
 /** The Longevity tab itself was tapped: it always opens on its first page (30 Dec 2026: it reopened the last inner page).
  *  A result opened from Home closes, so the tab shows Longevity again (28 Dec 2026: it
  *  stayed on that result for good). The ring opens the tab by the same tap, so its own first arrival is let through. */
@@ -369,6 +373,11 @@ export function renderLgFour(host, { S, save = () => {}, go = () => {}, now = Da
   if (m[view]?.status === 'hidden') { view = 'overview'; fitEdit = fitAsk = null; } // hidden from its own screen while open here: the panel closes
   const html = view === 'bio' ? bioDetail(m, S) : view === 'fit' ? fitDetail(m, S, gate) : view === 'met' ? metDetail(m, S) : view === 'rec' ? recDetail(m) : view === 'phys' ? `<div id="lgPhys" class="stack">${PHYS.html(S, { now: Date.now() })}</div>` : view === 'organs' ? `<div id="lgOrgans" class="stack">${back()}${organsPage(S, tz)}</div>` : view === 'six' ? `<div id="lgSix" class="stack">${back()}${SIX.html(S, { now: Date.now(), tz: tz || S?.profile?.tz || deviceTz(), m })}</div>` : overviewHTML(m, { lead: lead?.(m), S });
   host.innerHTML = view === 'overview' ? html : `<section class="card lg4 lg4-detail" id="lgFour" data-lg4view="${view}">${html}</section>`;
+  if (view === 'fit' && simple()) { // age (only when it is not known, or a check is being corrected), waist, pulse, then the usual week
+    const f = q => host.querySelector(q)?.closest('.field'), age = host.querySelector('#lg4FAge'), known = age?.value && !fitEdit;
+    if (known) f('#lg4FAge').classList.add('step-off');
+    fitSteps = stepThrough([...(known ? [] : [{ els: [f('#lg4FAge')], about: /your age/i }]), { els: [f('#lg4FWaist'), host.querySelector('[data-lgwaistfrom]')], about: /waist/i }, { els: [f('#lg4FRhr')], about: /pulse/i }, { els: [host.querySelector('#lg4FQ')] }], { save: host.querySelector('[data-lg4fit]'), err: host.querySelector('#lg4FitErr') });
+  } else fitSteps = null;
   const rerender = () => { renderLgFour(host, { S, save, go, now: Date.now(), tz, lead, onDraw, camera, gate }); onDraw(); };
   const lg = () => (S.lg ||= {}), at = { now: Date.now(), tz: tz || S?.profile?.tz || deviceTz() };
   const val = id => { const v = host.querySelector('#' + id)?.value; return v === '' || v == null ? null : +v; };
@@ -390,6 +399,7 @@ export function renderLgFour(host, { S, save = () => {}, go = () => {}, now = Da
       const age = val('lg4Age'); if (!Number.isInteger(age)) { const er = host.querySelector('#lg4AgeErr'); if (er) er.textContent = 'Type your age on that day.'; host.querySelector('#lg4Age')?.focus(); return; }
       saveBloods(S, () => confirmDraw(S, m.bioCol, age, { tz: at.tz }), { done: () => { save(); rerender(); } }); return;
     }
+    if (t.dataset.lg4add) { const f = host.querySelector('#lg4MetForm'), el = host.querySelector(t.dataset.lg4add === 'bp' ? '#lg4Sys' : '#lg4MWaist'); if (f) f.open = true; el?.scrollIntoView({ block: 'center' }); el?.focus({ preventScroll: true }); return; }
     if (t.dataset.lg4med === 'yes') { const f = host.querySelector('#lg4MetForm'); if (f) { f.open = true; const more = f.querySelector('#lg4MetMore'); if (more) more.open = true; f.querySelector('fieldset')?.scrollIntoView({ block: 'center' }); f.querySelector('#lg4T_tg')?.focus(); } return; }
     if (t.dataset.lg4med === 'no') { const c = H.currentMetab(S, at) || {}, T = c.treat || {}; H.saveMetab(S, { ...c, treat: Object.fromEntries(['tg', 'hdl', 'bp', 'glucose'].map(k => [k, T[k] ?? metTreat(S, T)[k] ?? false])) }, at); save(); rerender(); return; }
     if (t.dataset.lg4miss) {
@@ -401,7 +411,7 @@ export function renderLgFour(host, { S, save = () => {}, go = () => {}, now = Da
     if (t.dataset.fitedit) { fitEdit = t.dataset.fitedit; fitAsk = null; rerender(); host.querySelector('#lg4FitEditing')?.scrollIntoView({ block: 'center' }); return; }
     if (t.dataset.fitdel) { fitAsk = t.dataset.fitdel; rerender(); host.querySelector('[data-fitdel2]')?.focus(); return; }
     if (t.dataset.fitstep) { // the next step's button: its box is in the form on this page
-      const f = host.querySelector('#lg4FitAgain'); if (f) f.open = true;
+      const f = host.querySelector('#lg4FitAgain'); if (f) f.open = true; fitSteps?.to(host.querySelector({ waist: '#lg4FWaist', rhr: '#lg4FRhr' }[t.dataset.fitstep] || '#lg4FQ'));
       const el = host.querySelector({ waist: '#lg4FWaist', rhr: '#lg4FRhr' }[t.dataset.fitstep] || 'input[name="lg4FPick"]'); el?.scrollIntoView({ block: 'center' }); el?.focus({ preventScroll: true }); return; }
     if (t.dataset.fitkeep) { fitEdit = fitAsk = null; rerender(); return; }
     if (t.dataset.fitdel2) { H.deleteFit(S, t.dataset.fitdel2, at); fitEdit = fitAsk = null; save(); rerender(); return; }

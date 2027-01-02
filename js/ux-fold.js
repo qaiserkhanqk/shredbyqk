@@ -7,7 +7,7 @@
 //  • Other screens (FOLDS): named blocks always sit under one "More" fold at the end of the screen.
 // Tests and screenshots that need everything open set localStorage qk_unfold = 1 (as for the other folds).
 
-import { HOME_ORDER, homeOrder } from './homeplan.js';
+import { HOME_ORDER, homeOrder, extraOrder } from './homeplan.js';
 const $ = q => document.querySelector(q);
 // qk_openfolds opens these folds without the rest of qk_unfold (for browser tests that check a card on Home).
 /** Browser tests that need every section of the deeper screens open (tests/browser.cjs sets qk_meopen). Never set for a member. */
@@ -67,7 +67,8 @@ function park(el) { // remember where a container lives, so it can go back to ex
 function restore(el) { const a = anchors.get(el.id); if (a && a.nextSibling !== el) a.after(el); }
 
 /* ---------- Home ---------- */
-let homeFold, homeBody, brainMore, obs, busy = false;
+let homeFold, homeBody, brainMore, brainEarly, obs, busy = false;
+const EARLY = '[data-bxcard="recovery.early-signal"]', WARN = '.alert, [data-bxcard=support], [data-bxkind=doctor]'; // help and warnings
 function arrangeHome() {
   if (busy || !homeFold) return; busy = true;
   try {
@@ -75,6 +76,10 @@ function arrangeHome() {
     // A fresh render puts every card back in #brainHome; only then do the extras move (and replace the old ones).
     const bh = $('#brainHome');
     // The first card is marked once split; an unmarked first card means the module drew #brainHome afresh.
+    // The early illness offer has a place of its own (2 Jan 2027), so it can lead Home's one extra card and bring nothing with it.
+    if (!bh || bh.hidden) brainEarly.replaceChildren();
+    else if (bh.firstElementChild && !bh.firstElementChild.hasAttribute('data-ux-split')) { const e = bh.querySelector(EARLY); brainEarly.replaceChildren(...(e ? [e] : [])); }
+    brainEarly.hidden = !brainEarly.childElementCount;
     if (!bh || bh.hidden || !bh.childElementCount) brainMore.replaceChildren();
     else if (!bh.firstElementChild.hasAttribute('data-ux-split')) {
       // A plan change (with its Undo) or the support card always stays on Home, wherever it sits.
@@ -82,7 +87,7 @@ function arrangeHome() {
       bh.firstElementChild.setAttribute('data-ux-split', '');
     }
     brainMore.hidden = !brainMore.childElementCount;
-    let kept = 0, folded = brainMore.childElementCount;
+    let kept = 0, folded = brainMore.childElementCount + brainEarly.childElementCount;
     for (const id of [...homeOrder(new Date().getHours()), 'guideSlot', ...HOME_LATE]) { // order fits the time of day (js/homeplan.js)
       const el = document.getElementById(id); if (!el || !el.closest('#today')) continue; // only Home's own cards: the posture routine lives on Training (27 Dec 2026)
       park(el);
@@ -93,15 +98,37 @@ function arrangeHome() {
     }
     // Inside the fold, cards keep the order they have on the page.
     for (const id of anchors.keys()) { const el = document.getElementById(id); if (el?.parentElement === homeBody) homeBody.appendChild(el); }
-    homeFold.hidden = !folded;
+    homeFold.hidden = folded < 1;
     homeFold.querySelector('.fold-n').textContent = folded ? String(folded) : '';
+    if (!testOpen()) simpleMore();
   } finally { obs?.takeRecords(); busy = false; }
 }
+/* 1 Jan 2027 (QK: "it opens with 7 different things... very overwhelming"): no list. Home shows ONE card under the check-in,
+   the next one that wants an answer, and "Show another" steps through the rest, so nothing is lost. Today's workout and food
+   are in their own tabs. Cards that matter most come first; the ones that only ever wait (a tip, a backup) come last. */
+const ON_TOP = ['homeWorkout', 'homeFood'];
+const LAST = ['memCard', 'healthNudge', 'brainHome', 'brainHomeMore', 'backupNudge', 'bsHome', 'readyHrv'];
+let showing = null;
+function simpleMore() {
+  const hrv = $('#readyHrv'); if (hrv) { park(hrv); homeBody.append(hrv); }
+  let all = [...homeBody.children].filter(el => el.id && !ON_TOP.includes(el.id) && shown(el)), at = el => LAST.indexOf(el.id);
+  all.sort((a, b) => at(a) - at(b)); // not in LAST is -1: first, in Home's own order (Array.sort keeps ties in place)
+  all = extraOrder(all.map(el => ({ el, early: el === brainEarly, warn: !!el.querySelector(WARN) }))).map(c => c.el);
+  const now = all.find(el => el.id === showing) || all[0]; /* only her own tap holds a card; otherwise the first in line leads */
+  for (const el of homeBody.children) { if (el === now) delete el.dataset.homewait; else if (el.id) el.dataset.homewait = '1'; }
+  homeFold.hidden = !now;
+  let next = $('#homeNext');
+  if (!next) { next = document.createElement('button'); next.type = 'button'; next.id = 'homeNext'; next.className = 'linkbtn'; next.textContent = 'Show another'; homeFold.append(next); }
+  next.hidden = all.length < 2;
+  next.onclick = () => { showing = all[(all.indexOf(now) + 1) % all.length].id; arrangeHome(); };
+}
 function initHome() {
+  if (!testOpen()) { document.documentElement.dataset.homesimple = '1'; const mine = $('#bMine'), list = $('#bList')?.closest('.card'), wins = $('#homeWins'); if (mine && list) { mine.before(list); if (wins) mine.after(wins); } } // wins and how points work sit on the leaderboard they explain
   const today = $('#today'), quick = today?.querySelector('.quick'); if (!today || !quick) return;
-  homeFold = makeFold('homeMore', 'More for today'); homeBody = homeFold.querySelector('.fold-body');
+  homeFold = testOpen() ? makeFold('homeMore', 'More for today') : Object.assign(document.createElement('div'), { id: 'homeMore', className: 'home-one', innerHTML: '<span class="fold-n" hidden></span><div class="stack fold-body"></div>' }); /* an open fold is a page of its own, so the one card has a plain slot */ homeBody = homeFold.querySelector('.fold-body');
   brainMore = document.createElement('div'); brainMore.className = 'stack'; brainMore.id = 'brainHomeMore'; brainMore.hidden = true;
-  homeBody.appendChild(brainMore);
+  brainEarly = document.createElement('div'); brainEarly.className = 'stack'; brainEarly.id = 'brainEarly'; brainEarly.hidden = true;
+  homeBody.append(brainEarly, brainMore);
   quick.before(homeFold);
   // Remember every slot's place in the page order before anything moves.
   for (const el of today.querySelectorAll(':scope > [id]')) if (HOME_PRIORITY.includes(el.id)) park(el);

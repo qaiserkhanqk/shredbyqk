@@ -21,6 +21,8 @@ import * as CR from './change-review.js';
 import * as PT from './plan-test.js';
 import * as BRK from '../barrier.js';
 import * as OPP from '../opportunity.js';
+import * as FU from './friends-ui.js';
+import { label as actLabel } from '../outside.js';
 import { makeApi, cloudTransport, bound } from './api.js';
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -31,13 +33,13 @@ let home = null, view = { name: 'home' }, seq = 0, busy = false;
 let lastUid = null;                    // whose club is on screen: anything fetched for someone else is dropped
 const viewed = new Set();               // responses already counted as opened in this session
 
-const on = n => F.clubFlag(n);
+const on = n => !X?.leaving && F.clubFlag(n); // leaving: every switch is off and this person once used friends; only Leave, Export and Delete are offered
 const uid = () => (X.cloud?.signedIn ? X.cloud.uid : null);
 const facts = () => { try { return X.facts(); } catch { return null; } };
 const day = iso => { const d = new Date(iso); return Number.isFinite(+d) ? d.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' }) : ''; };
 const SAY = { off: 'Community is switched off for now. Everything else works as before.', signin: 'Sign in to use Community. Everything else works without it.', adult: 'Community is open to adults whose age has been checked. Everything else in the app is yours as before.',
   rate: 'That is a lot of tries. Please wait a while and try again.', invalid: 'That code did not work. Codes are used once and last three days. Ask for a new one.', full: 'That group is full. A group holds five people.',
-  'not-member': 'You are not in that club any more.', 'not-live': 'That response is no longer available.', closed: 'That question has closed.', text: 'Use plain words only: no links.', day: 'That day cannot be counted.',
+  'not-member': 'You are not in that club any more.', 'not-live': 'That response is no longer available.', closed: 'That question has closed.', text: 'Use plain words only: no links.', photo: 'That photo could not be sent. Try another one.', words: 'Please use kinder words.', suspended: 'Sharing with friends is stopped for your account after a report. You can still leave, export and delete.', 'not-lead': 'Only the person who runs the group can do that.', day: 'That day cannot be counted.',
   paused: 'Your challenge is paused. Resume it to count a day.', 'not-joined': 'Join the challenge first.', unknown: 'That did not work. Nothing was changed.' };
 const say = e => (e?.stale ? '' : e?.offline ? 'Could not reach the club. Nothing was changed. Your own plan and "Short on time?" work without a connection.' : SAY[e?.code] || SAY.unknown);
 
@@ -47,18 +49,19 @@ export function initClub(ctx) {
   api = X.cloud ? makeApi(cloudTransport(X.cloud)) : null;
   run = bound(() => ({ uid: uid(), token: seq }));
   mount();
+  if (on('clubFriends') && api && uid()) FU.send(X, api, run); // only when this member has said yes to somebody
   document.getElementById('meBtn')?.addEventListener('click', () => setTimeout(mount, 0));
   window.addEventListener('storage', e => { if (e.key === F.CLUB_KEY) mount(); });
   document.addEventListener('visibilitychange', () => { if (!document.hidden && uid() !== lastUid) drop(); }); // another account signed in while the app was in the background
   globalThis.__qkClub = { open: () => openClub(), state: () => ({ view: view.name, clubs: home?.clubs?.length ?? null }) }; // for the tests
 }
 /** Forget everything fetched for the account that was signed in (sign-out, another account, a permission change). */
-function drop() { lastUid = uid(); home = null; seq++; viewed.clear(); view = { name: 'home' }; paintCard(); }
+function drop() { lastUid = uid(); home = null; seq++; viewed.clear(); FU.clear(); view = { name: 'home' }; paintCard(); }
 
 function mount() {
   if (!X) return;
-  if (uid() !== lastUid) { lastUid = uid(); home = null; seq++; viewed.clear(); }
-  const net = on('clubResponses') || on('clubChallenge') || on('comebackClub') || on('clubGoals') || on('localUpdates');
+  if (uid() !== lastUid) { lastUid = uid(); home = null; seq++; viewed.clear(); FU.clear(); }
+  const net = on('clubResponses') || on('clubChallenge') || on('comebackClub') || on('clubGoals') || on('localUpdates') || on('clubFriends') || (X.leaving && !!C.peek(X.S).friends);
   let card = $('#clubCard');
   if (!net) { card?.remove(); } else if (!card && $('#progress')) {
     card = document.createElement('div'); card.className = 'card stack'; card.id = 'clubCard';
@@ -81,10 +84,12 @@ const find = id => (home?.clubs || []).flatMap(c => (c.responses || []).map(r =>
 
 /* ---------- the sheet ---------- */
 async function load() {
-  if (uid() !== lastUid) { lastUid = uid(); home = null; viewed.clear(); }
+  if (uid() !== lastUid) { lastUid = uid(); home = null; viewed.clear(); FU.clear(); }
   if (!api || !uid()) { home = null; return; }
   const mine = ++seq;
   try { const h = await run(api.home()); if (mine === seq) home = h; } catch (e) { if (!e?.stale) { home = home || null; view.err = say(e); } }
+  const g = groups(home)[0];
+  if (on('clubFriends') && g) { try { await FU.load(X, api, run, g.club.id); } catch { /* the group still shows, and says its friends could not load */ } }
   try { await ACC.settle(accX()); } catch { /* a use still to settle waits for the next open */ }
   paintCard();
 }
@@ -96,6 +101,7 @@ export async function openClub(to = 'home') {
 function draw(html) {
   X.openSheet(`<div id="clubSheet" class="stack">${html ?? render()}</div>`);
   const body = document.getElementById('rsheetBody'); if (body) body.onclick = click;
+  if (on('clubFriends')) FU.wire(friendsX());
 }
 const back = (label = 'Community') => `<button type="button" class="linkbtn" data-club="go:home">‹ ${label}</button>`;
 function render() {
@@ -104,9 +110,15 @@ function render() {
   if (view.name === 'option') return err + optionHTML();
   if (view.name === 'challenge') return err + challengeHTML();
   if (view.name === 'group') return err + groupHTML();
+  if (view.name === 'share') return err + backGroup() + FU.shareHTML();
+  if (view.name === 'report') return err + backGroup() + FU.reportHTML();
+  if (view.name === 'moment') return err + backGroup() + FU.newHTML(X);
   if (view.name === 'more') return err + moreHTML();
   return err + homeHTML();
 }
+const backGroup = () => '<button type="button" class="linkbtn" data-club="go:group">‹ Friends</button>';
+const friendsX = () => ({ X, api, run, view: view.name, club: groups(home)[0]?.club.id, draw: () => draw(), error: m => { view.err = m; draw(); },
+  go: (name, redraw = true) => { view = { name }; if (redraw) draw(); }, call });
 function responseHTML(r) {
   const t = C.TEMPLATES[r.template], o = C.usable(r) ? C.option(X.S, facts(), r) : { kind: 'words' };
   if (!viewed.has(r.id)) { viewed.add(r.id); api.measure(r.id, 'viewed').catch(() => {}); } // stored only for members who chose to be counted
@@ -129,7 +141,7 @@ function homeHTML() {
   }
   const wins = (g || club)?.wins || [];
   if (on('clubChallenge') && wins[0]) out += `<p class="small" style="margin:0">${esc(wins[0].name)} showed up ${wins[0].day === OPP.todayKey() ? 'today' : esc(day(wins[0].day))}.</p>`;
-  if (h.clubs.length || h.adult) out += `<div class="btn-row" style="flex-wrap:wrap">${on('clubChallenge') && h.adult ? '<button type="button" class="ghost" data-club="go:group">Train with friends</button>' : ''}<button type="button" class="ghost" data-club="go:more">More</button></div>`;
+  if (h.clubs.length || h.adult) out += `<div class="btn-row" style="flex-wrap:wrap">${(on('clubChallenge') || on('clubFriends')) && h.adult ? '<button type="button" class="ghost" data-club="go:group">Train with friends</button>' : ''}<button type="button" class="ghost" data-club="go:more">More</button></div>`;
   return out;
 }
 const joinHTML = () => `<label class="field">Code from your coach or a friend<input id="clubCode" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="12" inputmode="text"></label><button type="button" class="cta" data-club="join">Join</button>
@@ -187,18 +199,19 @@ function challengeHTML() {
 /* ---------- friends: company, never coaching ---------- */
 function groupHTML() {
   const g = groups(home)[0], today = OPP.todayKey();
-  if (!g) return `${back()}<h2 class="display h2">Train with friends</h2><p class="small">A private group of two to five adults you invite yourself. It is for starting together, a shared "showed up today" and a cheer. No advice, no messages, no totals.</p>
+  if (!g) return `${back()}<h2 class="display h2">Train with friends</h2><p class="small">A private group of two to five adults you invite yourself. ${on('clubFriends') ? 'You choose what each person sees. Everything starts off.' : 'It is for starting together, a shared "showed up today" and a cheer. No advice, no messages, no totals.'}</p>
     <label class="field">Group name<input id="clubGroupName" maxlength="40" autocomplete="off"></label><button type="button" class="cta" data-club="gcreate">Make a group</button><p class="muted small" style="margin:0">Or join a friend's group with their code:</p>${joinHTML()}`;
   const others = g.people.filter(p => !p.me), me = g.member, name = me.show_name || '';
   const can = CH.dayClaim(X.S, today, {}), wp = view.win ? CH.winPreview(g, view.win) : null;
   const starts = (g.starts || []).map(s => `<div class="lr-row"><span class="small" style="flex:1">${s.mine ? 'You asked' : 'Asked you'}: ${esc(CH.startLabel(s.at_utc))} · ${s.state === 'accepted' ? 'accepted' : 'sent'}</span>${s.mine ? `<button type="button" class="linkbtn" data-club="sans:${s.id}:cancel">Cancel</button>` : s.state === 'sent' ? `<button type="button" class="ghost" data-club="sans:${s.id}:accept">Accept</button><button type="button" class="linkbtn" data-club="sans:${s.id}:decline">No thanks</button>` : ''}</div>`).join('');
   const wins = (g.wins || []).map(w => `<div class="lr-row"><span class="small" style="flex:1">${esc(w.name)} showed up ${w.day === today ? 'today' : esc(day(w.day))}${w.cheers ? ` · ${w.cheers} cheer${w.cheers === 1 ? '' : 's'}` : ''}</span>${w.mine ? `<button type="button" class="linkbtn" data-club="wrm:${w.id}">Remove</button>` : `<button type="button" class="ghost" aria-pressed="${w.cheered}" data-club="cheer:${w.id}:${w.cheered ? 1 : 0}">${w.cheered ? 'Cheered' : 'Cheer'}</button><button type="button" class="linkbtn" data-club="report:${g.club.id}:win:${w.id}">Report</button>`}</div>`).join('');
   return `${back()}<span class="eyebrow">Private group · ${g.people.length} of 5</span><h2 class="display h2">${esc(g.club.name)}</h2>
-    ${others.length ? `<div class="stack" style="gap:6px">${others.map(p => `<div class="lr-row"><span class="small" style="flex:1">${esc(p.name)}</span><button type="button" class="ghost" data-club="start:${g.club.id}:${p.id}:0">Start now</button><button type="button" class="ghost" data-club="start:${g.club.id}:${p.id}:30">In 30 min</button><button type="button" class="linkbtn" data-club="block:${p.id}">Block</button></div>`).join('')}</div>
+    ${on('clubFriends') ? FU.groupTop(X, actLabel) : ''}
+    ${others.length && !on('clubChallenge') ? '' : others.length ? `<div class="stack" style="gap:6px">${others.map(p => `<div class="lr-row"><span class="small" style="flex:1">${esc(p.name)}</span><button type="button" class="ghost" data-club="start:${g.club.id}:${p.id}:0">Start now</button><button type="button" class="ghost" data-club="start:${g.club.id}:${p.id}:30">In 30 min</button><button type="button" class="linkbtn" data-club="block:${p.id}">Block</button></div>`).join('')}</div>
       <p class="muted small" style="margin:0">"Start together" sends one time and nothing else. It starts nothing on either phone. You can always start alone.</p>` : '<p class="small">Nobody else is here yet.</p>'}
     ${starts}${view.code ? `<p class="small" role="status">Code: <b style="letter-spacing:.08em">${esc(view.code)}</b>. Used once, lasts three days. Give it to one adult you know.</p>` : g.people.length < 5 ? `<button type="button" class="ghost" data-club="invite:${g.club.id}">Invite one person</button>` : ''}
     ${wp ? `<div class="card stack"><span class="eyebrow">Before you share</span><b>${esc(wp.text)}</b>${wp.lines.map(l => `<p class="muted small" style="margin:0">${esc(l)}</p>`).join('')}<button type="button" class="cta" data-club="winsend:${g.club.id}">Share</button><button type="button" class="ghost" data-club="wincancel">Do not share</button></div>`
-      : can.ok && can.basis === 'local-check' && !(g.wins || []).some(w => w.mine && w.day === today) ? `<label class="field">Name to show<input id="clubWinName" maxlength="24" value="${esc(name)}" autocomplete="off"></label><button type="button" class="ghost" data-club="winpreview">Share "I showed up today"…</button>` : ''}
+      : on('clubChallenge') && can.ok && can.basis === 'local-check' && !(g.wins || []).some(w => w.mine && w.day === today) ? `<label class="field">Name to show<input id="clubWinName" maxlength="24" value="${esc(name)}" autocomplete="off"></label><button type="button" class="ghost" data-club="winpreview">Share "I showed up today"…</button>` : ''}
     ${wins}<details><summary class="small">Mute or leave</summary><div class="stack" style="margin-top:8px"><button type="button" class="ghost" data-club="mute:${g.club.id}:${me.muted ? 0 : 1}">${me.muted ? 'Unmute this group' : 'Mute this group'}</button><button type="button" class="ghost" data-club="leave:${g.club.id}">Leave this group</button></div></details>`;
 }
 function moreHTML() {
@@ -207,18 +220,19 @@ function moreHTML() {
     ${club ? `<label class="check small"><input type="checkbox" data-clubperm="measure:${club.club.id}" ${club.member.measure_ok ? 'checked' : ''}> Count my taps in my coach's totals</label><p class="muted small" style="margin:0">Off unless you turn it on. On: whether you opened, used, started and finished a response is added to a total your coach sees only for 10 people or more. Never your name, plan or reasons. Turning it off removes what was counted and not yet released.</p>
       <label class="check small"><input type="checkbox" data-clubperm="mute:${club.club.id}" ${club.member.muted ? 'checked' : ''}> Mute shared wins from this club</label>` : ''}
     ${cs.length ? '' : (home?.adult ? joinHTML() : '')}
-    <details><summary class="small">Leave, export or delete</summary><div class="stack" style="margin-top:8px">${cs.map(c => `<button type="button" class="ghost" data-club="leave:${c.club.id}">Leave ${esc(c.club.name)}</button>`).join('')}
+    <details${X.leaving ? ' open' : ''}><summary class="small">Leave, export or delete</summary><div class="stack" style="margin-top:8px">${cs.map(c => `<button type="button" class="ghost" data-club="leave:${c.club.id}">Leave ${esc(c.club.name)}</button>`).join('')}
       <button type="button" class="ghost" data-club="export">Export my community data</button><button type="button" class="ghost" data-club="delete">Delete my community data</button>
-      <p class="muted small" style="margin:0">Leaving and deleting always work, even when Community is switched off. Deleting removes your answers, counted days, shared wins and memberships from the server. Totals already released to a coach do not change. Your training records are not touched.</p></div></details>`;
+      <p class="muted small" style="margin:0">Leaving and deleting always work, even when Community is switched off. Deleting removes your answers, counted days, shared wins, shared numbers, photos, comments and memberships from the server. Totals already released to a coach do not change. Your training records are not touched.</p></div></details>`;
 }
 
 /* ---------- taps ---------- */
-async function call(p, okMsg) { try { const v = await run(p); if (okMsg) X.toast(okMsg); await load(); draw(); return v; } catch (e) { if (!e?.stale) { view.err = say(e); draw(); } return null; } }
+async function call(p, okMsg, then) { try { const v = await run(p); if (okMsg) X.toast(okMsg); then?.(); await load(); draw(); return v; } catch (e) { if (!e?.stale) { view.err = say(e); draw(); } return null; } }
 async function click(e) {
   const perm = e.target.closest('[data-clubperm]');
   if (perm) { const [k, id] = perm.dataset.clubperm.split(':'); return void call(api.perms(id, k === 'measure' ? { measure: perm.checked } : { mute: perm.checked })); }
   const b = e.target.closest('[data-club]'); if (!b) return;
   const [act, a, b2, c] = b.dataset.club.split(':');
+  if (on('clubFriends') && FU.tap(friendsX(), act, a, b2)) return;
   if (act === 'go') { view = { name: a }; return draw(); }
   if (act === 'reload') return void openClub();
   if (act === 'see') { view = { name: 'option', id: a, minutes: null }; return draw(); }
@@ -245,9 +259,9 @@ async function click(e) {
   if (act === 'report') return void call(api.report(a, b2, c, 'unkind'), 'Reported. A moderator will look at that item only.');
   if (act === 'block') { if (!confirm('Block this person? You will not see each other here.')) return; return void call(api.block(a, true), 'Blocked.'); }
   if (act === 'mute') return void call(api.perms(a, { mute: b2 === '1' }));
-  if (act === 'leave') { if (!confirm('Leave? Your shared wins there are removed.')) return; view = { name: 'home' }; return void call(api.leave(a), 'You have left.'); }
-  if (act === 'export') { try { const d = await run(api.exportMine()); const u = URL.createObjectURL(new Blob([JSON.stringify(d, null, 1)], { type: 'application/json' })); const l = document.createElement('a'); l.href = u; l.download = 'my-community-data.json'; l.click(); setTimeout(() => URL.revokeObjectURL(u), 1e4); } catch (er) { view.err = say(er); draw(); } return; }
-  if (act === 'delete') { if (!confirm('Delete your community data from the server? This cannot be undone. Your training records stay.')) return; view = { name: 'home' }; if (X.S.club) { delete X.S.club.ops; X.persist(); } return void call(api.deleteMine(), 'Your community data was deleted.'); }
+  if (act === 'leave') { if (!confirm('Leave? What you shared there is removed.')) return; view = { name: 'home' }; return void call(api.leave(a), 'You have left.'); }
+  if (act === 'export') { try { const d = await run(api.exportMine()); if (on('clubFriends') || C.peek(X.S).friends) d.friends = await run(api.exportFriends()); const u = URL.createObjectURL(new Blob([JSON.stringify(d, null, 1)], { type: 'application/json' })); const l = document.createElement('a'); l.href = u; l.download = 'my-community-data.json'; l.click(); setTimeout(() => URL.revokeObjectURL(u), 1e4); } catch (er) { view.err = say(er); draw(); } return; }
+  if (act === 'delete') { if (!confirm('Delete your community data from the server? This cannot be undone. Your training records stay.')) return; view = { name: 'home' }; if (X.S.club) { delete X.S.club.ops; delete X.S.club.sharing; delete X.S.club.friends; X.persist(); } FU.clear(); return void call(api.deleteMine(), 'Your community data was deleted.'); }
 }
 
 /* ---------- A2 · "Test this plan" inside the existing plan details ---------- */

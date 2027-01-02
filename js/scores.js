@@ -12,6 +12,8 @@ import { on as noCalOn } from './nocal.js';
 import * as N from './nutrition.js';
 import * as DIN from './daily-inputs.js';
 import { weekReport, dayKey } from './weekly.js';
+import { nameFoods } from './food-names.js';
+import { newestWaist } from './whtr.js';
 import { readiness } from './load.js';
 import { strength } from './signals.js';
 import * as FA from './fitnessage.js';
@@ -53,7 +55,7 @@ export function nutritionScore(S, now = Date.now()) {
   // 25 Dec 2026: with the protein target withheld (kidney: js/nutrition-targets.js renalHold) protein is left out of the
   // score, not counted as met or missed; the other parts keep their own proportion.
   const pro = proDays.length ? clamp(mean(proDays.map(d => d.protein)) / t.protein * 100) : null;
-  const rep = weekReport({ log, profile: p, now, weights: [], sessions: S.sessions || [], opportunities: S.opportunities, incomplete: inc });
+  const rep = weekReport({ food: S.food, log, profile: p, now, weights: [], sessions: S.sessions || [], opportunities: S.opportunities, incomplete: inc });
   const veg = clamp((rep.avg?.vegFruit || 0) / 400 * 100), logged = days.length / 7 * 100;
   // 22 Dec 2026 (QK one-phone brief §2: "missing data must never become … a penalty"): days that were not logged no
   // longer lower the score. Logging used to be 15% of it (days logged ÷ 7), so one well-logged day scored lower than the
@@ -66,7 +68,7 @@ export function nutritionScore(S, now = Date.now()) {
   const score = Object.keys(W).reduce((s, k) => s + W[k] * parts[k], 0);
   const FIX = {
     calories: noCalOn(S) ? 'Keep to your diet plan\'s amounts.' : `Stay close to ${t.kcal.toLocaleString()} kcal: your diet plan's amounts get you there.`,
-    protein: `Add a protein to each meal (eggs, chicken, dahi, daal): your target is ${t.protein} g a day.`,
+    protein: `Add a protein to each meal (${nameFoods(S, [['eggs', 'egg'], ['chicken', 'chicken'], ['dahi', 'dairy'], ['daal']])}): your target is ${t.protein} g a day.`,
     vegFruit: 'Add salad or a fruit to two meals a day (400 g of veg and fruit).',
     logging: 'Log every day this week: one photo per meal is enough.',
   };
@@ -147,7 +149,7 @@ export function workoutScore(S, now = Date.now()) {
 
 /** Inputs for fitness age: latest waist (cm) and resting heart rate (median of the last 30 days' readings). */
 export function fitnessInputs(S, now = Date.now()) {
-  const waist = [...(S.scans || [])].reverse().find(s => +s.waistCm > 40)?.waistCm ?? (+S.profile?.waistCm || null);
+  const waist = newestWaist(S, now)?.cm ?? (+S.profile?.waistCm || null); // the newest tape reading, wherever it was typed (1 Jan 2027)
   const hr = (S.vitals || []).filter(v => v.bpm > 30 && v.bpm < 120 && v.at > now - 30 * DAY && (v.kind === 'hr' || v.kind === 'hrv')).map(v => v.bpm).sort((a, b) => a - b);
   const rhr = hr.length ? hr[hr.length >> 1] : (+S.profile?.restingHr || null);
   const sessions = (S.sessions || []).filter(s => !s.demo && s.at > now - 28 * DAY);

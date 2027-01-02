@@ -35,7 +35,7 @@ const KEY = 'shred_qk_v1';
   let { c, p } = await open('2026-12-23T15:00:00+04:00');
   await mind(p);
   check('the entry is inside the existing "Mind tools" fold, which is closed: Mind gets no taller', await p.evaluate(() => { const d = document.querySelector('#mindFold'); return !!d && !d.open && !!d.querySelector('#mlOpen') && d.querySelector('#mindTools').firstElementChild.id === 'mlOpen'; }));
-  check('nothing was added outside that fold', await p.evaluate(() => !document.querySelector('#mindLibRow') && document.querySelectorAll('#brain [data-go=mindlib]').length === 1));
+  check('nothing was added outside that fold', await p.evaluate(() => !document.querySelector('#mindLibRow') && [...document.querySelectorAll('#brain [data-go=mindlib]')].filter(e => e.id !== 'mindMore' || !e.hidden).length === 1)); // 1 Jan 2027: "More tools" belongs to the members' front page and is hidden in this long layout
   check('the fold is below Help now, the mood check-in, "Your week" and the wind-down', await p.evaluate(() => { const f = (a, b) => (document.querySelector(a).compareDocumentPosition(document.querySelector(b)) & 4) > 0; return f('.mind-quick', '#mindFold') && f('#moodMind', '#mindFold') && f('#mindPlus', '#mindFold'); }));
   check('Help now is still the first button on Mind', await p.evaluate(() => document.querySelector('#brain .mind-quick button').textContent.trim() === 'Help now'));
   await p.click('#mindFold > summary'); await p.waitForTimeout(250);

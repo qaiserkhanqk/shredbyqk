@@ -47,7 +47,8 @@ drop policy if exists "coach reads own audit" on public.award_audit;
 create policy "coach reads own audit" on public.award_audit for select using (coach_id = auth.uid());
 insert into public.award_audit (coach_id, client_id, month, place, action, from_status, to_status, note)
   select coach_id, client_id, month, place, 'migrate_review', 'confirmed', 'under_review', 'Clash found by the 15 Dec 2026 migration'
-  from public.rewards where status = 'under_review';
+  from public.rewards r where status = 'under_review'
+    and not exists (select 1 from public.award_audit a where a.client_id = r.client_id and a.month = r.month and a.action = 'migrate_review'); -- 1 Jan 2027: once, however often this file is run
 
 -- Members read only confirmed or given awards for themselves (the app shows nothing under review or withdrawn).
 -- Replaces "client reads own rewards" (policies add up, so the old one would still show withdrawn rows).

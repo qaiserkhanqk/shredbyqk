@@ -22,7 +22,7 @@ const BEST_WORDS = { weight: 'your heaviest weight on this lift', e1rm: 'your be
 
 /**
  * deps: { S: () => state, persist, unit: () => 'kg'|'lb', lib, toUnit, fromUnit, fmtW, openSheet, closeSheet, toast,
- *         labels: () => ({ id: 'A1' }) }
+ *         labels: () => ({ id: 'A1' }), history(ex): open its history sheet, addEntry(set): save a typed lift }
  */
 export function initStrength(deps) {
   D = deps;
@@ -85,7 +85,7 @@ function hint(card) {
     if (p) parts.push(`<button type="button" class="linkbtn wl-plates" data-wlplates="${esc(k)}" aria-label="Plates: ${esc(p.text)}. Tap to change the bar or plates.">${esc(p.text)}</button>`);
   }
   if (reps > 0 && (!kgIn || shown > 0)) {
-    const tb = LH.toBeat(S.sessions, k, kgIn ? D.fromUnit(shown, u) : 0);
+    const tb = LH.toBeat(sets(), k, kgIn ? D.fromUnit(shown, u) : 0);
     if (tb && tb.reps <= reps) parts.push(`<span class="wl-tobeat">🏆 Done as planned, this set would be ${BEST_WORDS[tb.kind] || 'a new best'}.</span>`);
   }
   if (parts.length) row.insertAdjacentHTML('afterend', `<div class="wl-hint">${parts.join('')}</div>`);
@@ -137,13 +137,56 @@ function picture(p) {
   return `<div class="pc-bar" role="img" aria-label="One side of the bar: ${esc(PC.sideText(p.side))}"><i class="pc-sleeve"></i>${p.side.map(x => `<i class="pc-plate" style="height:${Math.round(30 + 60 * Math.sqrt(x / max))}%"><span>${x}</span></i>`).join('')}<i class="pc-end"></i></div>`;
 }
 
+/* ---------- One-rep max: the number, Add entry, See all (1 Jan 2027) ---------- */
+const sets = () => LH.withEntries(D.S());
+const kgText = kg => D.fmtW(Math.round(kg * 2) / 2, D.unit());
+const moved = c => (c == null ? '' : Math.abs(c) < LH.FLAT ? '<span class="lh-dir">level</span>' : `<span class="lh-dir ${c > 0 ? 'up' : 'down'}">${c > 0 ? '+' : '−'}${Math.round(Math.abs(c) * 100)}%</span>`);
+/** The newest estimate for one lift, its date and its change. '' with nothing to estimate from. */
+export function oneRepHtml(k) {
+  const o = D && LH.oneRep(sets(), k); if (!o) return '';
+  return `<div class="or-now" data-or="${esc(k)}"><div><span class="eyebrow">Estimated 1-rep max</span><b class="or-kg">${esc(kgText(o.kg))}</b></div><div class="or-side">${moved(o.change)}<span class="muted small">${date(o.at)}</span></div></div>`;
+}
+/** The Strength card's own row: the number for the chosen lift, then the two buttons. */
+export function drawOneRep(box, k) {
+  if (!D || !box) return;
+  box.innerHTML = `${k ? oneRepHtml(k) : ''}<div class="btn-row"><button type="button" class="ghost" data-oradd="${esc(k || '')}">Add entry</button>${LH.board(sets()).length ? '<button type="button" class="ghost" data-orall>See all</button>' : ''}</div>`;
+  box.onclick = e => { const a = e.target.closest('[data-oradd]'); if (a) return openEntry(a.dataset.oradd); if (e.target.closest('[data-orall]')) openAll(); };
+}
+export function openAll() {
+  const rows = LH.board(sets()).filter(r => D.lib[r.ex]);
+  D.openSheet(`<div class="stack" id="orAll"><h2 class="display h2" id="rsheetTitle" style="font-size:1.4rem">1-rep max</h2><div class="or-list">${rows.map(r => `<button type="button" class="or-row" data-orex="${esc(r.ex)}"><span>${esc(D.lib[r.ex].name)}<span class="muted small">${date(r.at)}</span></span><b>${esc(kgText(r.kg))}</b>${moved(r.change)}</button>`).join('')}</div><button type="button" class="cta" data-oradd="">Add entry</button></div>`);
+  $('#orAll').onclick = e => { const b = e.target.closest('[data-orex]'); if (b) return D.history(b.dataset.orex); if (e.target.closest('[data-oradd]')) openEntry(''); };
+}
+/** One lift, typed in. Saved as a logged set that never touches the plan (js/lifthistory.js entrySet). */
+export function openEntry(k) {
+  const S = D.S(), u = D.unit(), known = LH.board(sets()).map(r => r.ex), can = Object.keys(D.lib).filter(id => PC.usesBar(D.lib[id]) || known.includes(id));
+  const ids = [...new Set([...(k ? [k] : []), ...known, ...can.sort((a, b) => D.lib[a].name.localeCompare(D.lib[b].name))])].filter(id => D.lib[id]);
+  const d = new Date(), today = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  D.openSheet(`<div class="stack" id="orEntry"><h2 class="display h2" id="rsheetTitle" style="font-size:1.4rem">Add entry</h2>
+    <label class="field">Lift<select id="orLift">${ids.map(id => `<option value="${esc(id)}"${id === k ? ' selected' : ''}>${esc(D.lib[id].name)}</option>`).join('')}</select></label>
+    <div class="grid2"><label class="field">Weight (${u})<input id="orKg" type="number" inputmode="decimal" min="0" step="0.5"></label><label class="field">Reps<input id="orReps" type="number" inputmode="numeric" min="1" max="12" step="1"></label></div>
+    <label class="field">Date<input id="orDay" type="date" value="${today}" max="${today}"></label>
+    <p class="small" id="orBad" role="alert" style="margin:0" hidden></p><button type="button" class="cta" id="orSave">Save</button></div>`);
+  $('#orSave').onclick = () => {
+    const ex = $('#orLift').value, e = LH.entrySet({ ex, kg: D.fromUnit(parseFloat($('#orKg').value), u), reps: Number($('#orReps').value), day: $('#orDay').value }, D.lib, { sessions: sets() });
+    if (!e) { $('#orBad').textContent = 'Check the weight, 1 to 12 reps, and the date.'; $('#orBad').hidden = false; return; }
+    D.addEntry(e); D.history(ex);
+  };
+}
+
 /* ---------- History sheet ---------- */
+/** The sessions that set a best: what was lifted, its share of the max, and that day's reps, volume and average. */
+function recordRows(k) {
+  const r = LH.recordDays(sets(), k); if (!r.length) return '';
+  const row = x => `<div class="or-rec"><div><b>${esc(`${D.fmtW(x.set.kg, D.unit())} × ${x.set.reps}`)}</b><span class="muted small">${date(x.at)}</span></div><div class="or-nums">${[['of max', `${Math.round(x.pct * 100)}%`], ['reps', x.reps], ['volume', `${Math.round(D.toUnit(x.volume, D.unit())).toLocaleString('en-GB')} ${D.unit()}`], ['average', `${Math.round(x.intensity * 100)}%`]].map(([a, b]) => `<span><b>${esc(b)}</b><span class="muted small">${a}</span></span>`).join('')}</div></div>`;
+  return `<div id="orRecs"><span class="eyebrow">Personal records</span>${r.slice(0, 3).map(row).join('')}${r.length > 3 ? `<details class="fold"><summary class="small">See all ${r.length}</summary>${r.slice(3).map(row).join('')}</details>` : ''}</div>`;
+}
 /** The trend, records and rep bests for exercise k, as HTML for the history sheet ('' with nothing logged). */
 export function historyHtml(k) {
   if (!D) return '';
-  const S = D.S(), u = D.unit(), w = kg => D.fmtW(Math.round(kg * 2) / 2, u), days = LH.sessionsFor(S.sessions, k);
+  const S = D.S(), u = D.unit(), w = kg => D.fmtW(Math.round(kg * 2) / 2, u), days = LH.sessionsFor(sets(), k);
   if (!days.length) return '';
-  const tr = LH.trend(days), rec = LH.records(S.sessions, k), rb = LH.repBests(S.sessions, k), out = [];
+  const tr = LH.trend(days), rec = LH.records(sets(), k), rb = LH.repBests(sets(), k), out = [];
   if (tr) {
     const sp = LH.spark(tr.values, { w: 132, h: 36 }), pct = Math.round(Math.abs(tr.change) * 100);
     const val = v => (tr.metric === 'e1rm' ? w(v) : `${v} reps`), what = tr.metric === 'e1rm' ? 'Estimated 1-rep max' : 'Best set';
@@ -157,6 +200,7 @@ export function historyHtml(k) {
   if (rec.mostReps) cells.push(['Most reps', rec.mostReps.kg > 0 ? `${rec.mostReps.reps} at ${w(rec.mostReps.kg)}` : `${rec.mostReps.reps}`, rec.mostReps.at]);
   if (rec.bestVolume?.kg > 0) cells.push(['Most in a session', `${Math.round(D.toUnit(rec.bestVolume.kg, u)).toLocaleString('en-GB')} ${u}`, rec.bestVolume.at]);
   if (cells.length) out.push(`<div><span class="eyebrow">Records · ${rec.sessions} session${rec.sessions === 1 ? '' : 's'}</span><div class="lh-recs" id="lhRecs">${cells.map(([a, b, at]) => `<div><span class="muted small">${a}</span><b>${esc(b)}</b><span class="muted small">${date(at)}</span></div>`).join('')}</div></div>`);
+  out.push(recordRows(k));
   if (rb.length) out.push(`<div><span class="eyebrow">Best weight for reps</span><div class="lh-reps" id="lhReps">${rb.map(r => `<span><span class="muted small">${r.reps}+ rep${r.reps === 1 ? '' : 's'}</span><b>${esc(w(r.kg))}</b></span>`).join('')}</div></div>`);
   if (rec.bestE1) out.push(`<p class="muted small" style="margin:0">The 1-rep max is an estimate from your logged sets (Epley formula, sets of 12 reps or fewer). It is a guide, not a tested max.</p>`);
   return out.join('');

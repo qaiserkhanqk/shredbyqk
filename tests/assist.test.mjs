@@ -1,5 +1,6 @@
 // Muhammad on the phone (js/assist.js): which requests he handles himself, and what he says.
 // Run: node tests/assist.test.mjs
+import { may } from '../js/food-names.js';
 import { assistIntent, ownFirst, mealText, answer, corrections, coachNotes } from '../js/assist.js';
 import { needsQK, offlineReply, knowledgeReply } from '../js/chatbot.js';
 import { navIntent } from '../js/journey.js';
@@ -56,6 +57,19 @@ check('1 of 3 sessions by Wednesday is on pace: no nagging', !fix.some(x => /ses
 const fri = corrections({ ...ctx, now: new Date(2026, 10, 27, 19) });
 check('1 of 3 sessions by Friday → behind, said plainly', fri.some(x => /1 of 3 sessions/.test(x)), fri.join(' | '));
 check('protein low in the evening → suggests a protein dinner', fix.some(x => /Protein is low/.test(x)), fix.join(' | '));
+// Food allergies are entered once and used everywhere (QK, 1 Jan 2027): the protein line names only foods the member may have.
+{
+  const line = (mayEat, L = 'en') => corrections({ ...ctx, food: { ...food, mayEat } }, L).find(x => /Protein is low|Protein kam|پروٹین کم|प्रोटीन कम/.test(x)) || '';
+  const all = { chicken: true, egg: true, dairy: true };
+  check('protein line: nothing to avoid → all four foods', /\(chicken, eggs, daal, yoghurt\)/.test(line(all)), line(all));
+  check('protein line: egg allergy → no eggs', /\(chicken, daal, yoghurt\)/.test(line({ ...all, egg: false })), line({ ...all, egg: false }));
+  check('protein line: milk allergy → no yoghurt', /\(chicken, eggs, daal\)/.test(line({ ...all, dairy: false })), line({ ...all, dairy: false }));
+  check('protein line: no answer yet → daal only, never "no allergies"', /\(daal\)/.test(line(undefined)), line(undefined));
+  for (const [L, egg, daal] of [['ur', 'انڈے', 'دال'], ['roman', 'anday', 'daal'], ['hi', 'अंडे', 'दाल']]) { const x = line({ ...all, egg: false }, L); check(`protein line (${L}): egg allergy → no eggs`, x.includes(daal) && !x.includes(egg), x); }
+  for (const [name, f2, want] of [['not answered', {}, [false, false]], ['not sure', { allergyAt: 1, allergyState: 'unsure' }, [false, false]], ['no allergies', { allergyAt: 1, allergyState: 'none' }, [true, true]], ['egg', { allergyAt: 1, allergyState: 'known', restrict: { avoid: ['egg'] } }, [false, true]]]) {
+    const ok = may({ profile: {}, food: f2 }), got = [ok('egg'), ok('dairy')]; check(`shared rule: ${name} → eggs ${want[0]}, dairy ${want[1]}`, String(got) === String(want), String(got));
+  }
+}
 check('at most three corrections', corrections({ ...ctx, daysSinceWeighIn: 30, rehab: { due: true, name: 'Knee' }, food: { ...food, eaten: { kcal: 2600, protein: 20, count: 4 } } }).length === 3);
 check('rehab check-in comes first', /check-in first/.test(corrections({ ...ctx, rehab: { due: true, name: 'Knee' } })[0]));
 check('no weigh-in for 3 weeks → asks for one', corrections({ ...ctx, week: { done: 3, goal: 3 }, food: { ...food, eaten: { ...food.eaten, protein: 140 } }, daysSinceWeighIn: 21 }).some(x => /21 days/.test(x)));

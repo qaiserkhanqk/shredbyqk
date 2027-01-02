@@ -141,10 +141,10 @@ export function drawResult() {
 const ICON = '<svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="19" class="sc-ring0"/><path d="M12 19v10M36 19v10M12 24h24" stroke="rgb(70,205,255)" stroke-width="3" stroke-linecap="round" fill="none" transform="rotate(90 24 24)"/></svg>';
 /** The top of the result: own picture with the outline, and the areas. The rest is drawn by js/scalp-ui.js. */
 export function resultHTML() {
-  const areas = SL.found(result.shots, X.before), s = result.shots.find(x => x.view === result.view), C = 2 * Math.PI * 19, read = result.shots.some(x => x.skin && !x.skin.why);
+  const areas = SL.found(result.shots, X.before), s = result.shots.find(x => x.view === result.view), C = 2 * Math.PI * 19;
   return `<div class="sc-map"><canvas id="slPic" role="img" aria-label="${esc(SL.STEPS.find(z => z.view === result.view).name)}"></canvas>
       <div class="sc-views" id="slViews" role="group" aria-label="Views">${result.shots.map(x => `<button type="button" class="chip ${x.view === result.view ? 'on' : ''}" data-sl="view" data-v="${x.view}" aria-pressed="${x.view === result.view}">${esc(SL.STEPS.find(z => z.view === x.view).name)}</button>`).join('')}${s.mask ? `<button type="button" class="chip" data-sl="outline" aria-pressed="${result.outline}">${result.outline ? 'Hide outline' : 'Show outline'}</button>` : ''}</div></div>
-    <b>${areas.some(a => a.value != null) ? 'Areas to work on' : read ? 'Nothing stood out' : 'Scalp skin not read this time'}</b>
+    <b>${esc(SL.heading(result.shots, areas))}</b>
     ${areas.length ? `<div class="sc-areas" id="slAreas">${areas.map(a => `<button type="button" class="sc-area" data-sl="area" data-layer="${a.layer}" data-name="${esc(a.name)}" data-id="${a.id}">${a.value == null ? ICON : `<svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="19" class="sc-ring0"/><circle cx="24" cy="24" r="19" class="sc-ring1" style="stroke:rgb(90,215,255);stroke-dasharray:${(C * a.value / 100).toFixed(1)} ${C.toFixed(1)}"/></svg>`}<b>${esc(a.name)}</b><span class="muted small">${esc(a.where)}</span><span class="small sc-word">${esc(a.word)}</span></button>`).join('')}</div>` : ''}
     ${areas.some(a => a.id === 'specks') ? `<p class="muted small" style="margin:0" id="slSpecks">Specks can be flakes, dust or product.</p>` : ''}`;
 }

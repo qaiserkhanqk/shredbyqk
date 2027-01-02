@@ -53,6 +53,9 @@ const serve = r => { let p = new URL(r.request().url()).pathname; if (p === '/')
     // Build a plate
     for (const id of ['naan', 'chicken', 'spinach']) await tap(`.gg-chip[data-gg=plate][data-id=${id}]`);
     check('the plate shows what it covers', /Covers 2 of 5/.test(await p.textContent('#ggPlateLine')), await p.textContent('#ggPlateLine'));
+    // 1 Jan 2027, stricter (QK: ask food allergies once): no food is suggested before the allergy answer.
+    check('no swap before the allergy question is answered', !(await p.$('.gg-swap')));
+    await p.evaluate(async () => { const A = await import('/js/allergy-ask.js'); A.saveAllergy(window.__shred.S.food, 'none'); }); await tap('.gg-chip[data-gg=plate][data-id=guava]'); await tap('.gg-chip[data-gg=plate][data-id=guava]');
     check('it offers a swap for maida naan', /chakki atta roti/.test(await p.textContent('.gg-swap')));
     await tap('.gg-swap [data-gg=swap]');
     check('Swap it puts roti on the plate instead', await p.$$eval('.gg-on-plate', es => es.map(e => e.dataset.id).join()) === 'atta,chicken,spinach');

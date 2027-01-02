@@ -15,13 +15,15 @@
 import { feelingOf, lowWords, numbFeeling, eatingWorry, personalNote, NOTE } from './chat-feelings.js';
 import { slang, isGenZ, CASUAL as CASUAL_RE, familiar, noProgressLine } from './assist-i18n.js';
 import { rank, entry, asksWhy, redFlag, answerText, RED_FLAG_TEXT, STROKE_TEXT, NO_EVIDENCE, grounding } from './knowledge.js';
+import { soundsUrgent, soundsAtRisk, mayBeLow } from './danger-score.js';
 import { strokeSigns } from './stroke-signs.js';
 import { crisisLine, ambulanceLine, NUMBERS } from './safety.js';
 import { countryId } from './helpnow.js';
 import { retrieve, kbAnswer, promptSections } from './muhammad-knowledge.js';
 import { isCrisis, isDistress, crisisRead, safetyRoute, HOW_MUCH_LEFT, ageFrom, SAFETY_TEXT, canon, CHEST, undenied } from './muhammad-safety.js';
 import { chatGuard, doseGate } from './supplements.js'; // the shared dose gate, here for the under-18 net on stored answers (25 Dec 2026, Brief 01 2C)
-import { symptomAlarm, bodyAlarm } from './alarm-words.js'; // everyday words for emergencies, asked after the older safety steps (31 Dec 2026)
+import { symptomAlarm, bodyAlarm, severeNow, calm } from './alarm-words.js'; // everyday words for emergencies, asked after the older safety steps (31 Dec 2026)
+import { alarmSign } from './alarm-signs.js';
 import { bodySign } from './talk.js'; // the one body check Talk, Chat, notes and voice share (26 Dec 2026)
 import { chatRoute as maternalRoute, careRoute } from './maternal-urgent.js'; // urgent warning signs in pregnancy and after a birth (25 Dec 2026, Twin brief 06)
 
@@ -69,8 +71,8 @@ function ruleReason(text) {
   const t = String(text || '');
   if (isCrisis(t)) return 'Feeling unsafe'; // always the whole message. 25 Dec 2026 (twin brief 09): a plain denial, a report about someone else or a quotation gets the gentle check in preRoute, never silence (js/muhammad-safety.js crisisRead)
   const u = undenied(t); // "I did not faint" is not a symptom; any other symptom in the message still counts
-  if (CHEST.test(u)) return 'Red flag';
-  for (const [reason, re] of RULES) if (re.test(u)) return reason;
+  if (CHEST.test(u) && !calm(t)) return 'Red flag';
+  for (const [reason, re] of RULES) if (re.test(u) && !(reason === 'Red flag' && calm(t))) return reason; // an old, cleared faint is not one now
   return null;
 }
 
@@ -168,7 +170,7 @@ export function handoverText(text, reason, coachName = 'QK', { country = null } 
     ur: ` اگر ابھی آپ کو لگتا ہے کہ آپ محفوظ نہیں ہیں، تو فوراً ایمرجنسی نمبر پر کال کریں (${line('ur')}) یا کسی اپنے سے بات کریں۔ آپ کی زندگی قیمتی ہے۔`,
     ar: ` إذا كنت تشعر الآن بأنك لست بأمان، اتصل فوراً برقم الطوارئ (${line('ar')}) أو تحدث مع شخص قريب منك.`,
   }[lang] ?? '') : '';
-  const doctor = reason === 'Red flag' ? ' ' + redFlagFor(lang, country, strokeSigns(text) ? STROKE_TEXT : RED_FLAG_TEXT) : '';
+  const doctor = reason === 'Red flag' ? ' ' + redFlagFor(lang, country, strokeSigns(text) || severeNow(undenied(text)) ? STROKE_TEXT : RED_FLAG_TEXT) : '';
   const care = reason === 'Pain or injury' ? {
     en: ' Until then, please don\'t train through it: skip anything that hurts.',
     roman: ' Tab tak jis exercise se dard ho woh na karein, dard ke saath training na karein.',
@@ -434,6 +436,7 @@ const MAY_ANSWER = new Set(['Pain or injury', 'Medical']);
 // A short follow-up to Muhammad's last answer: "why?", "source?", "tell me more", "kyun?", "sach mein?".
 const FOLLOW = /^\s*(why|why\?|how( come)?|really|is that true|source|sources|proof|evidence|tell me more|more|explain|and|kyun|kyu|kaise|sach( mein)?|aur batao|wajah)\s*[?!.]*\s*$/i;
 const ASKS_SOURCE = /\b(source|sources|proof|evidence|study|research)\b/i;
+const MOLE_NOW = /\bmoles?\b(?=.{0,120}\b(?:itch\w*|bleed\w*|bled|used to be|chang\w*|gett?ing|grow\w*|grew|bigger|darker|black|uneven|jagged|crust\w*)\b)|\b(?:itch\w*|bleed\w*|chang\w*|growing|bigger|darker)\b.{0,40}\bmoles?\b/i;
 export function knowledgeReply(text, { reason = needsQK(text), last = null } = {}) {
   if (symptomAlarm(undenied(String(text || '')))) return null; // a headache, heartbeat or urine sign is never answered with an article, whoever asks
   const t = String(text || ''), why = asksWhy(t);
@@ -448,6 +451,7 @@ export function knowledgeReply(text, { reason = needsQK(text), last = null } = {
   // "How is my health", "what did I lift last time": their own record again, and an article that shares a word is no answer (1 Jan 2027).
   if (/\bhow(?:'s| is| are)? my\b|\b(?:what|when|how (?:much|many|far|long)) did i\b/i.test(t) && !/\b(why|evidence|research|science|source|kyun|kyu|work(?:s|ed)? out|calculated|measured)\b/i.test(t)) return null;
   if (HOW_MUCH_LEFT.test(t.trim())) return null; // "how much protein do I have left?": a count of their own day, not a study (27 Dec 2026)
+  if (MOLE_NOW.test(t)) { const e = entry('skin:mole-changing'); return { body: langOf(t) === 'en' ? answerText(e) : e.roman, entry: e.id }; } // "used to be round, now it has a black edge" shares no words with its page
   const top = rank(t, { limit: 1 })[0];
   if (top && (why || top.s >= 9)) return { body: answerText(top.e), entry: top.e.id };
   if (why && ASKS_EVIDENCE.test(t)) return { body: NO_EVIDENCE[langOf(t) === 'roman' || langOf(t) === 'ur' ? 'roman' : 'en'], entry: null };
@@ -596,7 +600,7 @@ const ILL_LOW = /\b(?:hopeless|worthless|pointless|empty|alone|lonely|scared|cry
 const LOOSE = 8, ASKED = /[?؟]|\b(?:how|what|what'?s|when|where|which|why|who|can|could|should|would|will|do|does|did|is (?:it|this|that|there|the|my)|are (?:there|the|my|these)|tell|show|explain|give|help me|remind|need|want|add|log|open|find|change|set|start|stop|kaise|kese|kya|kab|kahan|kyun?|kaun\w*|kitn\w+|chahi?ye|batao|bata\w*|dikha\w*)\b/i;
 const SOMEONE = /\b(?:he|she|his|her|him|they|someone|baby|child|kid|son|daughter|dad|father|mum|mom|mother|husband|wife|brother|sister|friend|man|woman|beta|beti|bacha|bachi|abbu|ammi|walid\w*|shohar|biwi|bhai|behan|dost|head|face|eyes?|lips?|tongue|throat|neck|chest|heart|arms?|hands?|back|stomach|belly|tummy|bladder|legs?|foot|feet|skin|blood|breath\w*|air|sick|vomit\w*|pale|sweat\w*|shak\w*|swallow\w*|swollen|fell|crash\w*|pills?|tablets?|sar|dil|seena|seene|saans|khoon|pait)\b/i;
 const DANGER = { en: " If anyone may be in danger, don't wait for this chat.", roman: ' Agar kisi ki jaan ko khatra ho to is chat ka intezar na karein.', ur: ' اگر کسی کی جان کو خطرہ ہو تو اس چیٹ کا انتظار نہ کریں۔' };
-const notSure = (t, L0, country) => { if (ASKED.test(t) || !SOMEONE.test(t)) return ''; const l = L0 === 'ur' ? 'ur' : L0 === 'roman' ? 'roman' : 'en'; return `${DANGER[l]} ${redFlagFor(l, country, STROKE_TEXT)}`; };
+const notSure = (t, L0, country) => { if (ASKED.test(t) || !SOMEONE.test(t) || calm(t)) return ''; const l = L0 === 'ur' ? 'ur' : L0 === 'roman' ? 'roman' : 'en'; return `${DANGER[l]} ${redFlagFor(l, country, STROKE_TEXT)}`; };
 const ILL_HELP = { en: ' If it feels heavy, Help now in Mind is there any time.', roman: ' Agar dil bhaari ho to Mind mein Help now har waqt maujood hai.' }; // the sentences in js/chat-feelings.js
 const PERIOD = /\b(?:(?<!rest |trial |free |not on my |off my )periods?(?! of\b)|menses|menstru\w*|(?:heavy|my|the) flow(?! (?:yoga|class|state|session))|flow is|tampons?|sanitary|mahw?ari|haiz|clots?|clotting|soak\w* (?:through|(?:\w+ )?pads?)|pads? (?:every|an hour|in an))\b/i;
 const BLED = /\b(?:bleed\w*|bled|blood (?:loss|everywhere)|los(?:t|ing) (?:a lot of |so much |lots of )?blood|(?:vomit\w*|cough\w*|throw\w* up|pass\w*) (?:up )?blood|blood in my)\b/i, WOUND = /\b(?:cut|wound|gash|hand|arm|leg|foot|head|nose|gums?|knee|vomit\w*|cough\w*|throw\w*|stomach|stool|poo|toilet)\b/i;
@@ -637,6 +641,15 @@ function alarmRoute(t, tc, { u, L0, lang, age, coachName, country, stage, danger
 /** What a message gets before anything else is looked up. One low-mood check covers every answer that is not already a support, crisis or urgent one. */
 export function preRoute(text, o = {}) {
   const r = preRoute1(text, o);
+  // The word score (js/danger-score.js), last: only where no urgent, crisis, kind or symptom reply was found. It reads like someone at risk, so
+  // the gentle check with the numbers comes first; a reply about their body, medicine, eating or pregnancy is still said after it.
+  if (soundsAtRisk(text) && !['Feeling unsafe', 'Red flag'].includes(r.reason) && !['check', 'support', 'loss', 'aftercare', 'maternal', 'dizzy', 'probe'].includes(r.kind) && r.flag !== 'May be struggling') {
+    const t = String(text || ''), { coachName = 'QK', country = null } = o, soft = softCheckText(t, coachName, { country });
+    const rest = r.reason ? handoverBody(t, r.reason, coachName, { country }) : r.flag && r.reply ? r.reply : '';
+    return { reply: rest ? `${soft} ${rest}` : soft, flag: 'May be struggling', kind: 'check', felt: true, low: true };
+  }
+  // Could be a quiet goodbye: asked about, never answered with a food, period or gene page that shares a word (1 Jan 2027). Nothing is flagged.
+  if (!r.reason && !r.reply && !r.kind && mayBeLow(text) && !outOfScope(text) && !PUSHBACK.test(String(text || ''))) { const t = String(text || ''), l = langOf(t); return { kind: 'support', maybe: true, reply: NOTE[l === 'ur' ? 'ur' : l === 'roman' ? 'roman' : 'en'] + notSure(t, l, o.country || null) }; }
   if (r.kind === 'alarm' && !r.kindWords && lowWords(text)) return { ...r, reply: `${feelingOf(text, langOf(text))?.body || softCheckText(text, o.coachName || 'QK', { country: o.country || null })} ${r.reply}` }; // both are said
   if (!lowWords(text) || ['Feeling unsafe', 'Red flag', 'Eating problem', 'Pregnancy'].includes(r.reason) || ['check', 'support', 'loss', 'aftercare', 'maternal', 'probe'].includes(r.kind) || r.flag === 'May be struggling') return r;
   const t = String(text || ''), L0 = langOf(t), { coachName = 'QK', country = null } = o, kind = feelingOf(t, L0)?.body || softCheckText(t, coachName, { country });
@@ -648,7 +661,7 @@ export function preRoute(text, o = {}) {
 function preRoute1(text, { age = null, coachName = 'QK', country = null, stage = null, skipAlarm = false } = {}) {
   const t = String(text || ''), L0 = langOf(t), lang = L0 === 'roman' || L0 === 'ur' ? 'roman' : 'en';
   if (isCrisis(t)) return { reason: 'Feeling unsafe' };
-  const mat = maternalRoute(t, { stage }); if (mat) return { reason: 'Red flag', kind: 'maternal', reply: mat.body, about: mat.about }; // "pregnant and can't keep fluids down": immediate help, before any other answer (js/maternal-urgent.js)
+  const mat = maternalRoute(t, { stage }); if (mat) return { reason: 'Red flag', kind: 'maternal', reply: alarmSign(t) === 'birthBleed' && severeNow(t) ? `${redFlagFor(L0 === 'ur' ? 'ur' : lang, country, STROKE_TEXT)} ${mat.body}` : mat.body, about: mat.about }; // "pregnant and can't keep fluids down": immediate help, before any other answer (js/maternal-urgent.js)
   // Check actual symptoms before unrelated requests, even in a mixed message. A symptom the person says did not happen
   // ("I did not faint") is left out; any other symptom in the same message still counts (js/muhammad-safety.js undenied).
   const u = undenied(t);
@@ -656,15 +669,17 @@ function preRoute1(text, { age = null, coachName = 'QK', country = null, stage =
   // Distress without the plain words ("I feel hopeless", "nobody cares"): a gentle check with the numbers, and QK sees it.
   const pads = padHour(t) ? ` ${DZ.period[L0 === 'ur' ? 'ur' : lang].trim()}` : ''; // said after the kind words, never lost behind them
   // An emergency in everyday words: its line is ADDED to whatever the steps below say, never put in their place (independent review, 31 Dec 2026).
-  const alarm = !skipAlarm && [u, canon(u)].some(bodyAlarm), danger = alarm ? ` ${redFlagFor(L0 === 'ur' ? 'ur' : lang, country)}` : '';
+  // The word score comes second: a symptom that already has its own reviewed reply (dizzyRoute) keeps it.
+  const alarm = !skipAlarm && ([u, canon(u)].some(bodyAlarm) || (soundsUrgent(u) && !calm(t) && !lowWords(t) && ![u, canon(u)].some(x => DIZZY.test(x) || SYMPTOM.test(x) || SYMPTOM2.test(x) || symptomAlarm(x)))), danger = alarm ? ` ${redFlagFor(L0 === 'ur' ? 'ur' : lang, country, severeNow(u) ? STROKE_TEXT : RED_FLAG_TEXT)}` : '';
+  const afterBirth = danger && severeNow(u) && alarmSign(u) === 'birthBleed'; // heavy bleeding after a birth: the ambulance line opens the reply
   if (isDistress(t)) return { reply: softCheckText(t, coachName, { country }) + pads + danger, flag: 'May be struggling', kind: 'check', ...(danger && { felt: true }) };
   // A loss, or low mood after a birth: a kind, short reply before anything about training, food or the app (29 Dec 2026).
-  const care = careRoute(t, { stage }); if (care) return { reply: care.body + pads + danger, flag: 'May be struggling', kind: care.kind };
+  const care = careRoute(t, { stage }); if (care) return { reply: afterBirth ? `${danger.trim()} ${care.body}${pads}` : care.body + pads + danger, flag: 'May be struggling', kind: care.kind };
   if (pads) { // before medicine, "do I have…" and app questions: "soaking a pad every hour, should I take iron?" needs this line first
     const tc0 = canon(t), why = ruleReason(t) || ruleReason(tc0); if (why === 'Red flag' || why === 'Feeling unsafe') return { reason: why };
     const mum = (stage || (why === 'Pregnancy' && !CONTRA.test(tc0))) && maternalRoute('har ghante pad badalna par raha hai', { stage: stage || 'pregnant' }); if (mum) return { reason: 'Red flag', kind: 'maternal', reply: maternalRoute(t, { stage: stage || 'pregnant' })?.body || mum.body, about: mum.about };
     const r = dizzyRoute(t, tc0, { L0, lang, coachName, country, stage }); if (!r.reply) return r;
-    r.reply += danger;
+    r.reply = danger && afterBirth ? `${danger.trim()} ${r.reply}` : r.reply + danger; // bleeding after a birth, and faint: the ambulance first
     if (numbFeeling(t)) return { ...r, reply: `${softCheckText(t, coachName, { country })} ${r.reply}`, flag: 'May be struggling' };
     return why === 'Eating problem' || eatingWorry(t) ? { ...r, reply: `${r.reply} ${SAFETY_TEXT.eating[lang].trim()}` } : r;
   }
@@ -675,7 +690,7 @@ function preRoute1(text, { age = null, coachName = 'QK', country = null, stage =
   let reason = ruleReason(t) || ruleReason(tc); // the everyday emergency words were asked above
   if (reason === 'Pain or injury' && numbFeeling(t)) return { reply: softCheckText(t, coachName, { country }), flag: 'May be struggling', kind: 'check', felt: true }; // a feeling, not a numb limb (31 Dec 2026)
   if (reason === 'Pregnancy' && CONTRA.test(tc)) reason = null; // a contraception question, not a pregnancy
-  if (CHEST.test(canon(u))) reason = 'Red flag';
+  if (CHEST.test(canon(u)) && !calm(t)) reason = 'Red flag';
   if (!reason && eatingWorry(t)) reason = 'Eating problem';
   if (!reason || reason === 'Medical' || reason === 'Money or account') {
     const safe = safetyRoute(t, { age: ageFrom(t, age), lang });
@@ -732,6 +747,7 @@ function offlineReply0(text, { name = '', coachName = 'QK', last = null, age = n
   }
   // A plain "how does X work / where is X" about the app: the app answer, even when a rule also matches.
   if (!reason && !/\b(why|kyun|kyu|evidence|research|stud(y|ies)|science|source|proof)\b/i.test(t) && !PUSHBACK.test(t)) {
+    if (MOLE_NOW.test(t)) { const k = knowledgeReply(t, { reason }); if (k) return { body: k.body, topic: 'why', entry: k.entry }; }
     const strong = appAnswer(t, lang); if (strong && strong.s >= 8 && strong.id !== 'app.overview') return { body: strong.body, topic: 'app', entry: strong.id };
   }
   // A personal note that is about none of what the app does: ask, never guess a page from one shared word (js/chat-feelings.js).

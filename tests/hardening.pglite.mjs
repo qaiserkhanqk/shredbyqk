@@ -60,7 +60,7 @@ const anonFns = db => rows(db, `select p.oid::regprocedure::text sig, p.prosecde
 const authFns = async db => (await rows(db, `select p.oid::regprocedure::text sig from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'public' and p.prokind = 'f' and has_function_privilege('authenticated', p.oid, 'execute') order by 1`)).map(r => r.sig);
 
 // ---------- Part 0: the state before this file (reproduces the findings) ----------
-const before = await fresh(MIG.filter(f => f !== THIS));
+const before = await fresh(MIG.filter(f => f !== THIS && !f.endsWith('20270101_app_board.sql'))); // 1 Jan 2027: that one refuses to run without this step
 {
   const open = await anonFns(before);
   ok('before: many functions can be called signed out, join_coach among them (M4)', open.length > 20 && open.some(f => /^join_coach\(/.test(f.sig)) && open.filter(f => f.prosecdef).length > 10, open.length);
@@ -89,12 +89,13 @@ const db = await fresh(MIG);
   // 20261225_ig_recipes.sql). They have row-level security on and no policy, on purpose. Before they were added to the
   // list, each was given a row and tried as a member, as a coach and signed out: nothing comes back and nothing goes in.
   // 27 Dec 2026: ai_usage (20261227_ai_usage.sql, the monthly AI limit) joins them and gets the same tries.
-  const SERVER_ONLY = ['ai_usage', 'chat_claims', 'ig_deliveries', 'ig_hits', 'ig_jobs', 'ig_pairs', 'join_attempts'];
+  // 2 Jan 2027: app_board_reports (20270101_app_board.sql, names reported on the leaderboard) joins them and gets the same tries.
+  const SERVER_ONLY = ['ai_usage', 'app_board_reports', 'chat_claims', 'ig_deliveries', 'ig_hits', 'ig_jobs', 'ig_pairs', 'join_attempts'];
   const SHARE = '00000000-0000-0000-0000-0000000000f1';
   await db.exec(`insert into public.ig_shares (sid, owner, src_type, via, at, updated_at, fp, state) values ('${SHARE}', '${A}', 'ig_reel', 'dm', 1, 1, 'made-up', 'received')`);
-  const ROW = { ai_usage: `(client_id, day, kind, n) values ('${A}', current_date, 'photo', 1)`, chat_claims: `(message_id, owner, expires_at) values ('made-up@', 'x', now())`, ig_deliveries: `(key, at_ms) values ('made-up@', 1)`, ig_hits: `(bucket, at_ms) values ('made-up@', 1)`,
+  const ROW = { ai_usage: `(client_id, day, kind, n) values ('${A}', current_date, 'photo', 1)`, app_board_reports: `(reporter, reported, alias) values ('${A}', '${B}', 'made-up@')`, chat_claims: `(message_id, owner, expires_at) values ('made-up@', 'x', now())`, ig_deliveries: `(key, at_ms) values ('made-up@', 1)`, ig_hits: `(bucket, at_ms) values ('made-up@', 1)`,
     ig_jobs: `(owner, sid, ver, at) values ('${A}', '${SHARE}', 1, 1)`, ig_pairs: `(code_hash, uid, expires_at, at) values ('made-up@', '${A}', 1, 1)`, join_attempts: `(uid) values ('${A}')` };
-  const COL = { ai_usage: 'n', chat_claims: 'owner', ig_deliveries: 'key', ig_hits: 'bucket', ig_jobs: 'state', ig_pairs: 'code_hash', join_attempts: 'uid' };
+  const COL = { ai_usage: 'n', app_board_reports: 'alias', chat_claims: 'owner', ig_deliveries: 'key', ig_hits: 'bucket', ig_jobs: 'state', ig_pairs: 'code_hash', join_attempts: 'uid' };
   for (const t of SERVER_ONLY) {
     await db.exec(`insert into public.${t} ${ROW[t].replaceAll('made-up@', 'server')}`);
     const all = async () => JSON.stringify(await rows(db, `select * from public.${t} order by 1`)), kept = await all(), got = [];
@@ -141,7 +142,11 @@ const db = await fresh(MIG);
   ok('signed out: the only function that can be called is beacon_position(token)', open.map(f => f.sig).join() === 'beacon_position(text)', open.map(f => f.sig));
   const definerNoPath = await rows(db, `select p.oid::regprocedure::text sig from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'public' and p.prosecdef and not exists (select 1 from unnest(coalesce(p.proconfig, '{}')) c where c like 'search_path=%')`);
   ok('every function that runs with the owner\'s rights pins its search path', definerNoPath.length === 0, definerNoPath);
-  ok('whoever could run a function signed in before still can (nothing was taken from members)', JSON.stringify((await authFns(before)).filter(s => !/^leave_coach|^coach_change_clears/.test(s))) === JSON.stringify((await authFns(db)).filter(s => !/^leave_coach|^coach_change_clears/.test(s))));
+  // 2 Jan 2027: `before` is built without 20270101_app_board.sql (it refuses to run without this step), so the leaderboard's three functions are
+  // new here. They are named one by one: nothing may be taken from members, and nothing else may be added.
+  { const was = (await authFns(before)).filter(s => !/^leave_coach|^coach_change_clears/.test(s)), is = (await authFns(db)).filter(s => !/^leave_coach|^coach_change_clears/.test(s)), added = is.filter(s => !was.includes(s));
+    ok('whoever could run a function signed in before still can (nothing was taken from members)', was.length > 0 && was.every(s => is.includes(s)), was.filter(s => !is.includes(s)));
+    ok('the only new functions for members are the leaderboard\'s three', JSON.stringify(added) === JSON.stringify(['app_board(text)', 'app_board_choose(text,text,timestamp with time zone,boolean)', 'app_board_report(uuid)']), added); }
   const serverOnly = ['perf_server_add_test', 'prize_offer_write', 'board_ranked'];
   ok('server-only functions are still closed to members', (await authFns(db)).every(s => !serverOnly.some(n => s.startsWith(n + '('))));
 }

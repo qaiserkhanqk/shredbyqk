@@ -55,7 +55,7 @@ export function plan(o) {
     steps: [
       { day: -7, text: `Start of fight week at about ${startFW} kg. Eat normally, salt your food as usual.` },
       { day: -6, text: `Water loading, 3 days: drink about ${r1(kg * 0.1)} litres a day (100 ml per kg).` },
-      { day: -4, text: 'Low-fibre food for the last 4 days (under 10 g fibre a day): white rice, white bread, eggs, chicken, fish, yoghurt. No salads, beans, bran or whole grains. Typical drop: 1–2%.' },
+      { day: -4, text: `Low-fibre food for the last 4 days (under 10 g fibre a day): ${o.foods || 'white rice'}. No salads, beans, bran or whole grains. Typical drop: 1–2%.` },
       { day: -3, text: `Lower carbohydrate for the last 3 days (protein and fat stay). Typical drop: 1–2%. Then cut water to about ${r1(kg * 0.015)} litres (15 ml per kg) on the last day.` },
       { day: -1, text: waterPct > 0 ? `Final water cut of about ${waterPct}% (${r1(kg * waterPct / 100)} kg), with your coach present. Stop at the first warning sign.` : 'No sweating needed. Rest, stay cool.' },
     ],

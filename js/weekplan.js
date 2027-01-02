@@ -22,6 +22,7 @@
 // within 8% calories and 15% protein (js/foodmemory.js SWAP_TOL).
 import { eatenEntries } from './fooddays.js'; // the one list of food eaten (26 Dec 2026, audit J11)
 import * as N from './nutrition.js';
+import { closedRules } from './food-names.js';
 import { FOODS, DEFAULT_ANSWERS, makePlan, solve, planError, perUnit, allowed, rulesOf, refuseFrom, retotal, recipeAllowed, recipeItem, isRecipeItem, splitFor, familyOf, dietRule } from './dietplan.js';
 import { targetOn } from './food-target.js';
 import { dayKey, groceryFromGrams, groceryText } from './foodplus.js';
@@ -45,6 +46,9 @@ const MAINS = /^(lunch|dinner)$/i;
  *  setting, foods they do not eat, where they shop and budget. Read fresh every time; never cached. */
 export function constraints(S = {}, opts = {}) {
   const f = S.food || {}, base = rulesOf(S), dislikes = (f.dislikes || []).map(d => d.key);
+  // No allergy answer yet: the common allergens stay out of anything new (1 Jan 2027). opts.own: an agreed week is held only
+  // to what the member said, so an open question never takes their meals away.
+  if (!opts.own) base.avoid = closedRules(base, f).avoid;
   const rules = applyToRules(base, S, opts.cond || {});
   const a = { ...DEFAULT_ANSWERS, ...(f.planAnswers || {}), likes: { ...DEFAULT_ANSWERS.likes, ...(f.planAnswers?.likes || {}) } };
   a.where ||= S.profile?.shopsIn; a.budget ||= S.profile?.foodBudget || 'normal';
@@ -406,7 +410,7 @@ export function resolveDay(S = {}, key, { on = weekOn(), enforce = false, cond }
   // A meal out planned AFTER the week was approved: today's own override (js/food.js outDayPlan) still wins.
   const ev = (f.events || []).find(e => e.day === key && e.meal);
   if (ev && !d.event) return { key, source: legacy ? 'plan' : 'none', plan: legacy, event: true };
-  const c = constraints(S, { cond }), removed = [];
+  const c = constraints(S, { cond, own: true }), removed = [];
   let plan = d.plan;
   if (plan.meals.some(m => m.options[0] && !optionAllowed(m.options[0], c))) {
     plan = enforce ? d.plan : structuredClone(d.plan);

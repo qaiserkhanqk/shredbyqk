@@ -13,7 +13,8 @@ let fails = 0;
 const check = (name, ok, detail = '') => { console.log(`${ok ? 'ok  ' : 'FAIL'} ${name}${ok ? '' : '  ' + detail}`); if (!ok) fails++; };
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 const NOW = new Date(2026, 11, 28, 9, 0).getTime(); // Monday 28 December 2026, 09:00 local
-const person = (food = {}) => ({ profile: { sex: 'male', age: 30, weightKg: 80, heightCm: 178, goal: 'cut', trainDays: 3, job: 'desk' }, plan: { days: [1, 3, 5] }, food: { log: [], prefs: {}, style: 'home', planAnswers: null, restrict: {}, ...food } });
+// 1 Jan 2027 (QK's allergy question): not answered no longer reads as "no allergies", so this member has answered None.
+const person = (food = {}) => ({ profile: { sex: 'male', age: 30, weightKg: 80, heightCm: 178, goal: 'cut', trainDays: 3, job: 'desk' }, plan: { days: [1, 3, 5] }, food: { log: [], prefs: {}, style: 'home', planAnswers: null, restrict: {}, allergyState: 'none', allergyAt: 1, ...food } });
 const KARAHI = 'Chicken karahi serves 4\n1 kg boneless chicken\n300 g tomatoes\n400 g dahi\n280 g onion\n40 g oil';
 const share = (S, sid, text) => { const s = { sid, ver: 1, state: 'extracted', x: RR.readRecipe(text) }, o = RO.resolve(s, W.constraints(S)); return { s, o }; };
 const poolOf = (S, list) => list.map(([sid, text, more], i) => { const { o } = share(S, sid, text); return o.k === 'A' ? { sid, k: 'A', ref: o.ref, kind: o.kind, at: i + 1, ...more } : o.k === 'B' ? { sid, k: 'B', foodId: o.foodId, kind: o.kind, at: i + 1, ...more } : null; }).filter(Boolean);

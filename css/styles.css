@@ -433,6 +433,12 @@ details[open] > summary::after { content: "–"; }
 .support-top { min-height: 44px; padding: 0 4px; white-space: nowrap; }
 .mood-next { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; padding-top: 10px; border-top: 1px solid var(--line, rgba(255,255,255,.08)); }
 .cy-today { align-items: center; text-align: center; padding-block: 24px; }
+/* The three numbers on top of Cycle (js/cycle/numbers.js): a filled dot = usual, a ring = outside usual, with the word. */
+.cy-nums { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.cy-num { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.cy-num-v { font: 650 1.5rem/1.2 var(--f-display, var(--f-body)); } .cy-num-v small { font: 500 .8rem var(--f-body); color: var(--muted); }
+.cy-num-mark { display: flex; align-items: baseline; gap: 5px; margin-top: auto; } .cy-num-mark i { flex: none; width: 8px; height: 8px; box-sizing: border-box; border-radius: 50%; background: var(--z2); }
+.cy-num[data-mark="out"] .cy-num-mark i { background: none; border: 2px solid var(--text); } .cy-num[data-mark="out"] .cy-num-mark { font-weight: 650; }
 .cy-today-line { font: 600 1.6rem/1.25 var(--f-display, var(--f-body)); text-wrap: balance; }
 .cy-rounds { display: flex; justify-content: center; gap: 36px; margin-top: 8px; }
 .cy-round { display: grid; justify-items: center; gap: 8px; min-width: 88px; padding: 0; border: 0; background: none; color: var(--text); font: 650 .9rem/1.2 var(--f-body); cursor: pointer; }
@@ -444,7 +450,7 @@ details[open] > summary::after { content: "–"; }
 .cy-tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .cy-tile { min-height: 64px; padding: 12px; border: 1px solid var(--line); border-radius: var(--r-md); background: var(--surface-2); color: var(--text); font: 650 .9rem/1.25 var(--f-body); text-align: left; cursor: pointer; }
 .cy-tile.on { background: rgba(var(--accent-rgb), .14); border-color: rgba(var(--accent-rgb), .55); }
-.cy-ask { border-color: var(--z2); }
+.cy-ask { border-color: var(--z2); } .cy-ask .btn-row + .btn-row { margin-top: 10px; } .cy-ask .btn-row:has(> .field) { align-items: flex-end; } /* the date row touched the buttons under it (1 Jan 2027) */
 .cy-row { align-items: flex-start !important; flex-wrap: wrap; }
 .cy-row input[type=time] { background: var(--surface-2); border: 1px solid var(--line); border-radius: var(--r-sm); padding: 6px 8px; color: var(--text); }
 #cycle details > summary { cursor: pointer; list-style: none; }
@@ -614,7 +620,6 @@ a.ghost { text-decoration: none; text-align: center; display: inline-flex; align
 .m-now { position: absolute; inset: 0; display: grid; place-items: center; transition: opacity .35s; }
 .m-ring[data-view="place"] .m-now, .m-ring[data-view="back"] .m-now { opacity: 0; }
 @media (prefers-reduced-motion: reduce) { .m-guide .m-finger, .m-guide .m-shine, .m-guide .m-aim { animation: none; } .m-guide .m-finger { opacity: .6; } .m-ring #mArc { transition: none; } }
-.m-ring #mArc { transition: none; } }
 .m-steps { margin: 0; }
 .m-ring #mArc { transition: stroke-dashoffset .6s linear; }
 .m-bpm { font-size: 4.4rem; line-height: 1; }
@@ -1961,7 +1966,7 @@ body::before { background: transparent; }
 .wl-feel { grid-column: 1 / -1; display: flex; gap: 4px; align-items: center; font-size: .78rem; color: var(--muted); }
 .wl-feel button { border: 0; border-radius: 99px; padding: 4px 9px; background: var(--surface); color: var(--muted); font: 700 .74rem var(--f-data); cursor: pointer; }
 .wl-feel button.on { background: var(--text); color: var(--surface); }
-.wl-add { align-self: flex-start; font-size: .8rem; }
+.wl-add { align-self: flex-start; font-size: .8rem; min-width: 44px; }
 .wl-rest { position: sticky; top: 8px; z-index: 3; display: flex; align-items: center; gap: 12px; padding: 10px 14px; border-radius: 14px; background: var(--surface); border: 1px solid var(--hair); box-shadow: 0 8px 24px rgba(var(--scrim-rgb),.45); }
 .wl-rest[hidden] { display: none; }
 /* 28 Dec 2026: the time readable from arm's length, buttons big enough for a tired thumb (after Hevy). */
@@ -2410,7 +2415,8 @@ body::before { background: transparent; }
 .sc-full .mirror, .sc-full .mirror + canvas, .sc-map canvas.mirror { transform: scaleX(-1); }
 .sc-say { position: absolute; left: 50%; top: calc(env(safe-area-inset-top, 0px) + 64px); transform: translateX(-50%); margin: 0; padding: 12px 20px; max-width: calc(100% - 40px); width: max-content; border-radius: 999px; background: rgba(6,7,8,.72); color: #fff; font: 600 1.05rem var(--f-body); text-align: center; }
 .sc-say:empty { display: none; }
-#osCam canvas { object-fit: cover; } #osCam .mirror ~ canvas { transform: scaleX(-1); } #osCam .anat-chip { align-self: flex-start; } /* the skeleton sits between the video and #osFx */ #osSay { font-size: 1.3rem; } /* read from two metres away */
+#osCam canvas { object-fit: cover; } #osCam .mirror ~ canvas { transform: scaleX(-1); } #osCam .anat-chip { align-self: flex-start; } #onescan .check input { flex: none; } /* the long consent line squashed the box to a dot */
+#osCam .anat-chip[hidden] { display: inline-block !important; visibility: hidden; } /* keeps its room, so Skip never moves under a finger */ /* the skeleton sits between the video and #osFx */ #osSay { font-size: 1.3rem; } /* read from two metres away */
 #osResult .row { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 8px 0; border-top: 1px solid var(--line); }
 .sc-x { position: absolute; right: 14px; top: calc(env(safe-area-inset-top, 0px) + 10px); width: 44px; height: 44px; border: 0; border-radius: 50%; background: rgba(6,7,8,.6); color: #fff; font: 400 1.7rem/1 var(--f-body); cursor: pointer; z-index: 1; }
 .sc-foot { position: absolute; left: 0; right: 0; bottom: 0; padding: 40px 16px calc(env(safe-area-inset-bottom, 0px) + 22px); display: flex; flex-direction: column; gap: 14px; background: linear-gradient(transparent, rgba(6,7,8,.75)); }
@@ -3438,6 +3444,14 @@ button.lg-bar { cursor: pointer; }
 .cy-parts { display: flex; align-items: center; gap: 3px; height: 22px; } .cy-parts i { height: 10px; border-radius: 5px; } .cy-parts i.now { height: 20px; border-radius: 8px; }
 .cy-part { width: 12px; height: 12px; border-radius: 4px; }
 :is(.cy-parts i, .cy-part).period { background: var(--z2); } :is(.cy-parts i, .cy-part).before { background: var(--line-strong); } :is(.cy-parts i, .cy-part).fertile { background: var(--info); } :is(.cy-parts i, .cy-part).after { background: var(--surface-3); border: 1px solid var(--line-strong); box-sizing: border-box; }
+/* Her numbers by phase (js/cycle/byphase.js): the thin line is her usual; a bar goes up or down from it. */
+.cy-ph { display: grid; grid-template-columns: 1fr auto; gap: 6px 8px; align-items: baseline; }
+.cy-ph-cells { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; text-align: center; } .cy-ph-cells > span { display: flex; flex-direction: column; align-items: center; gap: 1px; min-width: 0; }
+.cy-ph-bar { position: relative; width: 100%; height: 44px; margin-bottom: 3px; } .cy-ph-bar u { position: absolute; left: 0; right: 0; top: 50%; height: 1px; background: var(--line-strong); }
+.cy-ph-bar i { position: absolute; left: 50%; width: 16px; margin-left: -8px; min-height: 3px; border-radius: 4px; background: var(--line-strong); }
+.cy-ph-bar.period i { background: var(--z2); } .cy-ph-bar.fertile i { background: var(--info); } .cy-ph-bar.after i { background: var(--text); opacity: .6; }
+.cy-ph-bar.short { height: 22px; }
+.cy-ph-names > span { flex-direction: row; justify-content: center; gap: 4px; }
 /* One symptom by cycle (js/cycle/glance.js symptomGrid): big filled = a stronger answer, ring = answered with less, speck = not logged. */
 .cy-grid { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 10px; align-items: center; }
 .cy-grid-days { position: relative; display: grid; align-items: center; } .cy-grid-days.cut::after { content: '+'; position: absolute; right: -10px; color: var(--muted); font-size: .8rem; }
@@ -3504,6 +3518,35 @@ button.lg-bar { cursor: pointer; }
 .lh-recs b, .lh-reps b { font: 700 .95rem var(--f-data); }
 .lh-reps { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
 .lh-reps > span { display: grid; gap: 1px; padding: 7px 10px; border-radius: 10px; background: var(--surface-2); min-width: 58px; }
+/* One-rep max (1 Jan 2027, js/strength-ui.js): the number, every lift, and the sessions that set a best. */
+.or-now { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.or-now .or-kg { display: block; font: 700 2rem var(--f-data); margin-top: 4px; }
+.card .btn-row:has(> [data-orall]) > * { flex-basis: 100px; padding-inline: 8px; }
+.or-side { display: grid; gap: 4px; justify-items: end; }
+.lh-dir { white-space: nowrap; }
+.or-row { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 56px; padding: 8px 2px; border: 0; border-bottom: 1px solid var(--line); background: none; color: var(--text); font: inherit; text-align: start; cursor: pointer; }
+.or-row > span:first-child { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.or-row b { font: 700 1rem var(--f-data); }
+.jr-row { display: grid; grid-template-columns: 1fr auto auto 44px; align-items: center; gap: 8px; }
+.jr-row > b { min-width: 0; overflow-wrap: anywhere; }
+.jr-step { display: inline-flex; align-items: center; gap: 8px; }
+.jr-step .ghost { width: 44px; min-height: 44px; padding: 0; }
+.jr-row input { width: 112px; min-height: 44px; padding: 0 10px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface-2); color: var(--text); font: inherit; }
+.jr-row .linkbtn { min-height: 44px; justify-content: center; }
+@media (max-width: 400px) { .jr-row { grid-template-columns: 1fr auto 44px; } .jr-row > b { grid-column: 1 / 3; } .jr-row .linkbtn { grid-row: 1; grid-column: 3; } .jr-row .jr-step { grid-column: 1; justify-self: start; } .jr-row input { grid-column: 2 / 4; } }
+.ac-tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.ac-tiles > div { display: grid; gap: 2px; padding: 10px 12px; border-radius: 12px; background: var(--surface-2); }
+.ac-tiles b { font: 700 1.15rem var(--f-data); }
+.ac-zones { display: grid; gap: 8px; }
+.ac-zones > div { display: grid; grid-template-columns: 14px 1fr 54px; align-items: center; gap: 10px; }
+.ac-zones .small:last-child { text-align: end; }
+.ac-bar { height: 10px; border-radius: 5px; background: var(--surface-2); overflow: hidden; }
+.ac-bar i { display: block; height: 100%; border-radius: 5px; background: var(--zone); }
+.or-rec { display: grid; gap: 8px; margin-top: 8px; padding: 10px 12px; border-radius: 12px; background: var(--surface-2); }
+.or-rec > div:first-child { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.or-rec b { font: 700 .95rem var(--f-data); }
+.or-nums { display: grid; grid-template-columns: repeat(4, auto); justify-content: space-between; gap: 8px; }
+.or-nums > span { display: grid; gap: 1px; }
 /* Vitamins and minerals card on Food (22 Dec 2026, js/micros-ui.js): each nutrient is a full-width button over the shared .mbar. */
 .mic-item { display: flex; flex-direction: column; gap: 8px; }
 .mic-row { width: 100%; min-height: 44px; padding: 6px 0; margin: 0; border: 0; background: none; color: inherit; font: inherit; font-size: .9rem; text-align: start; cursor: pointer; justify-content: center; touch-action: manipulation; }
@@ -4299,10 +4342,213 @@ body:has(#hwStart:not([hidden])) #stageToday [data-st="train"] { display: none; 
 .clipmark-pill { position: fixed; right: 16px; bottom: calc(96px + env(safe-area-inset-bottom)); z-index: 90; width: auto; padding: 13px 20px; }
 .clipmark { width: min(100%, 520px); max-width: 100%; max-height: 92dvh; margin: auto auto 0; overflow-y: auto; border: 1px solid var(--line); border-radius: 22px 22px 0 0; background: var(--surface); color: var(--text); padding: 18px 16px calc(18px + env(safe-area-inset-bottom)); }
 .clipmark::backdrop { background: rgb(0 0 0 / .6); } .clipmark video { width: 100%; max-height: 38dvh; border-radius: 12px; background: #000; }
+.clipmark img { width: 100%; max-height: 44dvh; object-fit: contain; border-radius: 12px; background: #000; }
 .clipmark-top { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
 .clipmark-row { border: 0; border-top: 1px solid var(--line); margin: 0; padding: 12px 0 0; min-width: 0; display: flex; flex-direction: column; gap: 10px; }
 .clipmark-row legend { padding: 0; font-weight: 650; overflow-wrap: anywhere; } .clipmark .btn-row > * { flex: 1 1 88px; }
 .clipmark-opt { position: relative; display: flex; } .clipmark-opt input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
 .clipmark-opt span { flex: 1; min-height: 44px; display: grid; place-items: center; border: 1px solid var(--line); border-radius: 99px; background: var(--surface-2); padding: 0 10px; }
 .clipmark-opt input:checked + span { background: var(--text); color: var(--bg); } .clipmark-opt input:focus-visible + span { outline: 2px solid var(--text); outline-offset: 2px; }
-.clipmark [hidden] { display: none; }
+.clipmark [hidden] { display: none; } .clipmark .check input { flex: none; } /* long consent lines squashed the box to a dot */
+/* The next step when it is a timed move or the cardio (1 Jan 2027): the same outline as the next set. */
+.wl-ex.wl-nextcard { outline: 2px solid var(--z2); outline-offset: -2px; }
+
+/* Nutrition in three places (QK, 1 Jan 2027: like MacroFactor; js/foodviews.js): Today, Progress, Plan, and the add-food bar above the tabs. */
+#foodDock { display: none; }
+html[data-foodviews] body:has(#food.on) #askBar { display: none; }
+html[data-foodviews] body:has(#food.on):not(:has(#welcome:not([hidden]), #live:not([hidden]), .sheet-wrap:not([hidden]), #foodAddPage[open])) #foodDock { display: flex; }
+#foodDock .ask-open span { font-weight: 500; color: var(--muted); } #foodDock .ask-mic { width: 46px; flex: none; }
+html[data-foodviews] #food .food-head:has(#foodLang:not([hidden])) { position: relative; justify-content: flex-end; } /* the Urdu button, when Urdu is back, lay over "Plan" */
+#foodViews { align-self: stretch; margin-bottom: 4px; } #foodViews button { min-height: 44px; font-size: .9rem; }
+html[data-foodviews] #food > [data-fv="none"], html[data-foodviews] #foodAddPage:not([open]),
+html[data-foodviews] #food[data-view="today"] > [data-fv]:not([data-fv="today"]), html[data-foodviews] #food[data-view="progress"] > [data-fv]:not([data-fv="progress"]), html[data-foodviews] #food[data-view="plan"] > [data-fv]:not([data-fv="plan"]) { display: none !important; }
+html[data-foodviews] #foodAddBar { display: flex; flex-direction: column; gap: 10px; padding: 0; border: 0; background: none; box-shadow: none; } html[data-foodviews] #foodAddBar .add-search { order: -1; }
+.fb-prog { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
+.fb-pday { display: flex; flex-direction: column; gap: 3px; height: 260px; text-align: center; } .fb-pday b { font-size: .72rem; line-height: 1.7; border-radius: 8px; background: var(--surface-2); }
+.fb-pday i { display: grid; place-items: center; min-height: 26px; flex: 1 1 0; border-radius: 6px; font: 600 .68rem/1 var(--f-data); font-style: normal; color: var(--on-cta); background: var(--accent); }
+.fb-pday i.fat { opacity: .78; } .fb-pday i.carbs { opacity: .58; } .fb-pday em { font: 600 .74rem/1.5 var(--f-body); color: var(--muted); } .fb-pday.on em { color: var(--text); } .fb-pday.on b { outline: 2px solid var(--accent); }
+html[data-foodviews] #foodTrend > .fb-tile:nth-child(odd):last-child { grid-column: 1 / -1; }
+html[data-foodviews] #foodAddBar { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); } html[data-foodviews] #foodAddBar > * { grid-column: 1 / -1; }
+html[data-foodviews] #foodAddBar .add-ways { display: contents; }
+html[data-foodviews] #foodAddBar .snap-primary { grid-column: auto; flex-direction: column; justify-content: center; gap: 6px; min-height: 68px; padding: 10px 6px; border-radius: var(--r-md); text-align: center; }
+html[data-foodviews] #foodAddBar .snap-primary .cam-ic { width: 22px; height: 22px; background: none; } html[data-foodviews] #foodAddBar .snap-primary .cam-ic svg { width: 22px; height: 22px; } html[data-foodviews] #foodAddBar .snap-primary b { font: 700 .8rem/1.15 var(--f-body); margin: 0; }
+#food:has(#planToday > [data-plan="start"]) > #foodPlanCardPage:not([open]) { display: none; }
+html[data-foodviews] #food:has(#foodTrend [data-num="burn"]) #foodWeight > .burn { display: none; } /* it opens from the Daily burn tile */
+
+/* 1 Jan 2027: supplements on Today: name and amount on the left, Taken / Not taken on the right */
+#suppToday .supp-amount { grid-column: 1; grid-row: 2; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; min-width: 0; }
+#suppToday .supp-row:has(.supp-amount) .supp-act, .supp-sug .supp-act { grid-row: 1 / span 2 !important; align-self: center; }
+#suppToday .supp-row { padding: 8px 0; }
+#suppToday .supp-row + .supp-row, .supp-sug + .supp-sug { border-top: 1px solid var(--line); }
+.supp-qty { display: inline-flex; align-items: center; gap: 8px; }
+.supp-qty .ghost { min-width: 44px; min-height: 44px; padding: 0; }
+.supp-dose { min-height: 44px; text-align: left; justify-content: flex-start; padding: 0; }
+.supp-amt, .supp-find { display: flex; gap: 8px; align-items: center; }
+.supp-amt input { max-width: 130px; } .supp-find input { flex: 1; min-width: 0; } .supp-find .ghost { min-height: 48px; white-space: nowrap; }
+.supp-sug-h { margin-top: 2px; } #suppToday .supp-sug .supp-row { padding: 3px 0; } #suppToday .card-head { flex-wrap: wrap; } .supp-add { margin-left: auto; min-height: 44px; white-space: nowrap; } .supp-sug-more { padding: 0 0 12px; }
+#suppToday .card-head { align-items: center; margin: 0; min-height: 44px; }
+#foodLog > .ghost.full[data-plan] { margin-top: 10px; }
+#suppToday .btn-row .ghost { flex: 1; }
+.supp-find input, .supp-amt input { min-height: 48px; padding: 0 14px; border: 1px solid var(--line); border-radius: var(--r-md); background: var(--surface-2, rgba(255,255,255,.05)); color: var(--text); font: inherit; font-size: 16px; }
+/* 1 Jan 2027: the diet plan on Today: one plain row a meal */
+[data-foodviews] #foodLog .planned.inline { border: 0; padding: 0; margin: 0; }
+.plan-meal { display: flex; gap: 12px; align-items: center; justify-content: space-between; padding: 8px 0 12px; }
+.pm-what { display: grid; gap: 3px; min-width: 0; } .pm-btns { display: grid; gap: 2px; flex: none; justify-items: center; }
+.pm-btns .ghost { min-height: 44px; min-width: 92px; } .pm-btns .linkbtn { min-height: 44px; }
+.day-title { font-size: 1.15rem; font-weight: 700; margin-top: 6px; }
+
+/* 1 Jan 2027: Home, simple (js/ux-fold.js). After the check-in: one line with Change beside it, then mood in one row. */
+#homeMore [data-homewait] { display: none !important; }
+[data-homesimple] #homeNext { display: block; margin: 4px auto 0; min-height: 44px; } [data-homesimple] #homeNext[hidden] { display: none; }
+[data-homesimple] #readyCard:not(.answered) .feel button span { display: none; }
+[data-homesimple] #readyCard.answered { position: relative; }
+[data-homesimple] #readyCard.answered .ready-q .eyebrow { display: none; }
+[data-homesimple] #readyCard.answered .ready-q { position: absolute; top: 10px; right: 16px; min-height: 44px; }
+[data-homesimple] #readyCard.answered #readyResult { padding-right: 76px; }
+[data-homesimple] #readyReasons:empty { display: none; }
+[data-homesimple] #mfHead { display: none; }
+[data-homesimple] #morningRest { position: relative; margin-top: 20px; } /* clear of Change above: "Not now" lay over it, so an answer could not be changed */
+[data-homesimple] #mfLater { position: absolute; top: -12px; right: 0; min-height: 44px; }
+/* inside "More for today": each card says its one thing once */
+[data-homesimple] #weekMoment > :is(.eyebrow, .rp-win), [data-homesimple] #homeMore #bxTipsNote { display: none; }
+/* before the one-tap answer, "Full check-in" sits right under the question it belongs to */
+[data-homesimple] #today[data-feel-top] #readyCard { margin-top: -18px; margin-bottom: -6px; align-items: center; }
+
+/* 1 Jan 2027: the leaderboard on Home (js/homeboard.js) */
+.hb { display: flex; flex-direction: column; gap: 10px; }
+.hb-open { display: grid; gap: 8px; width: 100%; padding: 0; border: 0; background: none; color: var(--st-ivory); text-align: start; font: 400 15px/1.3 var(--st-font); cursor: pointer; }
+.hb-top { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
+.hb-rank { font-size: 24px; color: var(--st-accent); } .hb-rank small { font-size: 13px; font-weight: 400; color: var(--st-ivory-2); }
+.hb-pts b { font-size: 34px; line-height: 1; font-variant-numeric: tabular-nums; }
+.hb-bar { height: 8px; border-radius: 99px; background: var(--st-surface-3); overflow: hidden; } .hb-bar i { display: block; height: 100%; border-radius: 99px; background: var(--st-accent); }
+.hb-rows { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+.hb-rows li { display: grid; grid-template-columns: 1.6rem 1fr auto; gap: 8px; padding: 7px 8px; border-radius: 10px; font: 400 15px/1.3 var(--st-font); color: var(--st-ivory-2); } .hb-rows li span:nth-child(2) { overflow-wrap: anywhere; }
+.hb-rows .me { background: var(--st-surface-3); color: var(--st-ivory); font-weight: 700; }
+.hb-join { width: 100%; min-height: 44px; }
+.st-changed { text-align: center; margin: -10px 0; } .st-changed .linkbtn { min-height: 44px; } .st-changed[hidden] { display: none; }
+.ab-me { display: flex; justify-content: space-between; align-items: center; gap: 10px; } .ab-me .linkbtn { min-height: 44px; }
+.ab-who { border: 0; background: none; padding: 10px 0; color: inherit; font: inherit; text-align: start; }
+#homeBoard[hidden] { display: none; } #today > #homeBoard { margin: 0 0 14px; }
+
+/* 1 Jan 2027: Longevity made simple. Rings on the tiles, one question at a time (js/steps.js), measuring cards as rows */
+.step-off { display: none !important; }
+.step-bar { display: block; height: 6px; border-radius: 99px; background: var(--line); overflow: hidden; } .step-bar i { display: block; height: 100%; border-radius: 99px; background: var(--accent); }
+.step-nav { display: grid; gap: 12px; } .step-nav .row { justify-content: space-between; align-items: center; gap: 12px; } .step-nav .cta { margin-inline-start: auto; } .step-nav [hidden] { display: none; }
+.step-nav:has([data-stepnext][hidden]):has([data-stepback][hidden]) .row { display: none; }
+.lg-rg { min-height: 124px; padding: 12px 4px 10px; }
+.lg-ring { position: relative; width: 58px; height: 58px; display: grid; place-items: center; } .lg-ring > svg { position: absolute; inset: 0; width: 100%; height: 100%; } .lg-ring > svg.lg-ic { position: static; width: 24px; height: 24px; }
+.lg-rg.next .hs-trk, .lg-rg.next .hs-part { stroke: var(--accent); } .lg-rg.next .small, .lg-rg.next .lg-ic { color: var(--accent); }
+[data-homesimple] #lgFourHost:has(.lg4-detail) ~ :is(#lgOneScan, #lgMore, #lgNote) { display: none; }
+.lg4-rows li { min-height: 48px; } .lg4-rows li > span:nth-child(2) { flex: 1; } .lg4-rows .linkbtn { min-height: 44px; }
+#braincheck[data-asking] :is(#bcResultPlan, #bcCheck, #bcPlanBox) { display: none; }
+.bc-one { font-family: var(--f-display); font-size: 1.35rem; line-height: 1.2; } .bc-one:focus { outline: none; } .bc-opts .ghost { width: 100%; min-height: 52px; } .bc-opts .ghost.on { border-color: var(--accent); }
+[data-homesimple] .vital-card { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 6px 12px; } [data-homesimple] .vital-card > p { display: none; }
+[data-homesimple] .vital-card h2 { font-size: 1.1rem; } [data-homesimple] .vital-card > :is(.cta, .btn-row) { grid-column: 2; grid-row: 1 / span 2; } [data-homesimple] .vital-card .btn-row { flex-direction: column; gap: 4px; } [data-homesimple] .vital-card :is(.cta, .ghost) { min-width: 92px; min-height: 48px; padding: 10px 18px; } [data-homesimple] .vital-card .btn-row > * { flex: none; } [data-homesimple] #vHrv2 { border: 0; background: none; min-height: 44px; }
+[data-homesimple] .vital-card .eyebrow { letter-spacing: 0; text-transform: none; }
+[data-homesimple] #vitals > p.muted { display: none; }
+[data-homesimple] :is(#gut, #vitals, #braincheck) > [data-st-health] { order: 1; } /* the small print under the page, not above it */
+.grid2:has(> .step-off) { grid-template-columns: 1fr; } .lg-rg .small { text-wrap: balance; }
+/* the result leads the page already, so the foot keeps only its one honest line (never where there is a warning) */
+[data-homesimple] :is(#gut, #vitals, #braincheck) > [data-st-health] .st-summary:not(:has(.st-warn)):not([data-unmatched]) { padding: 0 !important; border: 0 !important; background: none !important; box-shadow: none !important; }
+[data-homesimple] :is(#gut, #vitals, #braincheck) > [data-st-health] .st-summary:not(:has(.st-warn)):not([data-unmatched]) > :not(.st-note) { display: none !important; }
+/* the scan first, then four big rings */
+.lg-two { grid-template-columns: 1fr 1fr; } .lg-big { min-height: 168px; } .lg-big > b { font-size: 1rem; }
+.lg-big .lg-ring { width: 96px; height: 96px; } .lg-big .lg-ring .num { font-size: 2rem; line-height: 1; } .lg-big .lg-ring .num.long { font-size: 1.5rem; } .lg-big .lg-ring > svg.lg-ic { width: 34px; height: 34px; } .lg-big .small { font-size: .84rem; }
+.lg-scan { display: flex; flex-direction: column; align-items: center; gap: 8px; width: 100%; padding: 8px 0 12px; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; } .lg-scan > b { font-size: 1.25rem; }
+.lg-scan > span:first-child { width: 132px; height: 132px; border-radius: 50%; display: grid; place-items: center; background: var(--accent); color: var(--ink); } .lg-scan .lg-ic { width: 60px; height: 60px; } .lg-scan .small { color: var(--text-2); }
+.lg-scan:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 24px; }
+[data-homesimple] #lgFourHost:has(.lg4-detail) ~ #lgLook { display: none; } .lp-more > summary { min-height: 44px; display: inline-flex; align-items: center; }
+
+/* 1 Jan 2027: Mind made simple. Mood bars, the five faces, help; or the score, one practice, one row for the rest */
+[data-homesimple] #mindMental > #moodMind { order: -3; } [data-homesimple] #mindMental > #mindHelp { order: -1; }
+[data-homesimple] #mindBrain > .lp-check-card { display: none; } [data-homesimple] #brainMain > #brainCheckRow { order: -1; }
+[data-homesimple] #moodChartCard { gap: 4px; } [data-homesimple] .mood-chart { max-height: 120px; }
+.mood-more > summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; color: var(--text-2); }
+[data-homesimple] .bs-pill { grid-template-columns: 96px 1fr 30px; }
+[data-homesimple] #calm > [data-st-health] { order: 1; } [data-homesimple] #calm > .calm-pick, [data-homesimple] #calmGoals .goal span { display: none; } [data-homesimple] #calmGoals .goal { min-height: 52px; display: grid; align-items: center; }
+[data-homesimple] #moodChartCard .seg button { white-space: nowrap; font-size: .8rem; }
+
+/* 1 Jan 2027: Mind's front page (js/mind-hub.js). data-mv is set only in the simple layout */
+#mindHubBack, #brain:not([data-mv]) > :is(#mindHub, #mindTiles, #mindMore) { display: none; }
+#brain[data-mv] > .mind-seg, #brain[data-mv] > .mind-quick > :not(.help-btn), #brain:is([data-mv=mental], [data-mv=brain]) > :is(#mindHub, #mindTiles, #mindMore, .back:not(#mindHubBack)) { display: none; }
+#brain:is([data-mv=mental], [data-mv=brain]) > #mindHubBack { display: inline-flex; order: -4; }
+#brain[data-mv=hub] > #mindHub, #brain[data-mv=hub] > #mindTiles { order: -2; } #brain[data-mv=hub] > #mindMental { order: -1; }
+#brain[data-mv] > .mind-quick { margin: -46px 0 14px auto; position: relative; } #brain[data-mv] > .mind-quick .help-btn { min-height: 44px; padding: 0 18px; display: inline-flex; align-items: center; justify-content: center; } #brain[data-mv=hub]:has(#moodCare, #moodNoteSupport) > #mindMental { order: -3; }
+#brain[data-mv=hub] > #mindMental > :not(#moodMind), #brain[data-mv=hub] #moodMind :is(.mood-energy, .mood-more, #moodCareLine, #moodChartCard, #moodPatterns) { display: none; }
+#mindHub { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 0 0 12px; }
+.mdh-score { display: flex; align-items: center; gap: 10px; padding: 8px 10px; min-height: 68px; text-align: left; border: 1px solid var(--line); border-radius: var(--r-md); background: var(--surface); color: var(--text); cursor: pointer; }
+.mdh-score > span:last-child { display: grid; gap: 2px; min-width: 0; }
+.mdh-ring { position: relative; flex: 0 0 50px; height: 50px; display: grid; place-items: center; } .mdh-ring svg { position: absolute; inset: 0; width: 100%; height: 100%; fill: none; } .mdh-ring b { font-size: 1.15rem; line-height: 1; }
+.mdh-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.mdh-tile { display: grid; justify-items: start; align-content: start; gap: 1px; min-height: 104px; padding: 10px 12px; text-align: left; border: 1px solid var(--line); border-radius: var(--r-md); background: var(--surface-2); color: var(--text); cursor: pointer; transition: transform .12s; }
+.mdh-tile:active, .mdh-score:active { transform: scale(.97); } .mdh-tile > b { font-size: 1.1rem; }
+.mdh-ic { width: 34px; height: 34px; margin-bottom: 4px; display: grid; place-items: center start; color: var(--z1); } .mdh-ic svg { width: 28px; height: 28px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.mdh-breath { width: 34px; height: 34px; border-radius: 50%; border: 1.5px solid currentColor; display: grid; place-items: center; } .mdh-breath i { width: 24px; height: 24px; border-radius: 50%; background: currentColor; animation: mdh-breathe 10s ease-in-out infinite; }
+@keyframes mdh-breathe { 0%, 100% { transform: scale(.45); } 50% { transform: scale(1); } }
+@media (prefers-reduced-motion: reduce) { .mdh-breath i { animation: none; transform: scale(.75); } .mdh-tile { transition: none; } }
+/* Training, simple (QK, 1 Jan 2027): three scores first, the week, today's workout, two buttons. A hold or a pain check stays above the scores. */
+html[data-homesimple="1"] #train > :is(.back, .page-head) { order: -3; }
+html[data-homesimple="1"] #train > #nextCard:is([data-kind=hold], [data-kind=pain-check], [data-kind^=rehab]) { order: -2; }
+html[data-homesimple="1"] #train > #trainFigs.ts { order: -1; }
+.train-figs.ts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 0; } .train-figs.ts[hidden] { display: none; }
+.ts-tile { display: grid; justify-items: center; align-content: start; gap: 2px; min-width: 0; min-height: 112px; padding: 10px 4px; border: 1px solid var(--line); border-radius: var(--r-md); background: var(--surface); color: var(--text); font: inherit; text-align: center; cursor: pointer; }
+.ts-tile:active { transform: scale(.97); } .ts-tile > b { font-size: .95rem; } .ts-tile > .small { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ts-pic { position: relative; width: 60px; height: 60px; display: grid; place-items: center; align-content: center; } .ts-pic b { font-size: 1.15rem; line-height: 1.1; } .ts-pic b.long { font-size: .9rem; }
+.ts-pic.ring svg { position: absolute; inset: 0; width: 100%; height: 100%; } .ts-pic:not(.ring) svg { width: 64px; height: 30px; } .ts-pic circle:not([class]) { fill: var(--accent); }
+.ts-tile .hs-val { stroke: var(--accent); } .ts-line, .ts-base { fill: none; stroke: var(--accent); stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; } .ts-base { stroke: var(--line); }
+#trainAsks { display: flex; gap: 8px; } #trainAsks > * { flex: 1 1 0; margin: 0; } #trainAsks > [hidden] { display: none; }
+#trainAsks .linkbtn { width: 100%; min-height: 48px; justify-content: center; text-decoration: none; text-align: center; border: 1px solid var(--line); border-radius: 999px; }
+#trainAsks #painLink { display: flex; gap: 8px; } #trainAsks #painLink[hidden] { display: none; } #trainAsks #painLead { flex: 1 1 0; } #trainAsks #painLead:empty { display: none; } #trainAsks #painLinkBtn { flex: 1 1 0; }
+html[data-homesimple="1"] #train:has(#stChanged:not([hidden])) .plan-ans-d, html[data-homesimple="1"] #nextCard:is([data-kind=hold], [data-kind=pain-check]) .plan-ans-d { display: none; } /* the same two answers are in "Something changed?" */
+html[data-homesimple="1"] #qkPlan.in-ov { position: relative; } html[data-homesimple="1"] #qkPlan.in-ov > .card-head { position: absolute; right: 0; top: -14px; z-index: 1; }
+html[data-homesimple="1"] .mb-row > .small { white-space: nowrap; } html[data-homesimple="1"] .mb-row .rest { display: inline; }
+.ts-head { display: flex; align-items: center; gap: 14px; } .ts-head > b { font-size: 2.2rem; line-height: 1; color: var(--accent); } .ts-head > span { display: grid; gap: 2px; }
+.ts-lifts { display: grid; } .ts-lifts button { display: flex; justify-content: space-between; align-items: center; gap: 10px; min-height: 48px; padding: 8px 2px; border: 0; border-bottom: 1px solid var(--line); background: none; color: var(--text); font: inherit; text-align: start; } .ts-lifts [aria-pressed=true] { color: var(--accent); }
+.ts-bars { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; align-items: end; text-align: center; } .ts-bars > span { display: grid; gap: 4px; justify-items: center; align-content: end; } .ts-bars i { width: 70%; border-radius: 6px; background: var(--line); } .ts-bars i.hit { background: var(--accent); }
+/* The three camera checks at the end of Training; their old rows in "Plan, history and equipment" are not drawn twice. */
+#trainChecks[hidden] { display: none; } .ts-h { margin: 6px 0 10px; font-size: 1.1rem; } .ts-checks { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.ts-ic { width: 34px; height: 34px; margin: 4px 0; fill: none; stroke: var(--accent); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.ts-checks .ts-tile > .small { white-space: normal; }
+html[data-homesimple="1"] #checkTools > :is(#bodyMapTile, [data-go=gait], #postureTile) { display: none; } html[data-homesimple="1"] #trainMore:has(#exLibTile[hidden]) { display: none; }
+/* Cycle, simple (1 Jan 2027): the ring, two buttons, the training guide, her numbers. */
+.cy-dial { position: relative; width: min(232px, 72vw); aspect-ratio: 1; margin-inline: auto; } .cy-dial svg { width: 100%; height: 100%; display: block; overflow: visible; }
+.cy-dial path { fill: none; stroke-width: 15; stroke-linecap: round; } .cy-dial .period { stroke: var(--z2); } .cy-dial .before { stroke: var(--line-strong); } .cy-dial .fertile { stroke: var(--info); } .cy-dial .after { stroke: var(--surface-3); }
+.cy-dial .now { fill: var(--text); stroke: var(--surface); stroke-width: 4; }
+.cy-dial > div { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 2px; text-align: center; } .cy-dial .num { font: 700 3.4rem/1 var(--f-display, var(--f-body)); }
+.cy-dates { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 10px; width: 100%; } .cy-dates > span { display: grid; gap: 2px; } .cy-dial-note { margin: 0; }
+html[data-homesimple="1"] #cyParts .cy-ph-bar.short { height: 26px; } html[data-homesimple="1"] #cyByPhase .cy-ph-bar { height: 26px; }
+html[data-homesimple="1"] #cyRest > .cy-group-in { padding-top: 4px; }
+/* Home: the menstrual cycle row, inside the twin's card (1 Jan 2027). */
+.hs-cy { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 64px; margin-top: 6px; padding: 8px 14px; border: 1px solid var(--line-strong); border-radius: 18px; background: var(--surface-3); color: inherit; font: inherit; text-align: start; }
+.hs-cy-ring { position: relative; flex: none; width: 46px; height: 46px; display: grid; place-items: center; } .hs-cy-ring > * { grid-area: 1 / 1; } .hs-cy-ring svg { width: 100%; height: 100%; transform: rotate(-90deg); } .hs-cy-ring > svg:last-child:not(:first-child) { width: 20px; height: 20px; transform: none; color: var(--z2); }
+.hs-cy-ring circle { fill: none; stroke: var(--line-strong); stroke-width: 4; } .hs-cy-ring circle.on { stroke: var(--z2); stroke-linecap: round; }
+.hs-cy-t { display: grid; gap: 1px; min-width: 0; flex: 1; } .hs-cy > i { font-style: normal; color: var(--muted); font-size: 1.3rem; }
+.hs-cy:focus-visible { outline: 2px solid var(--accent, currentColor); outline-offset: 2px; }
+/* The older card below stays only on a day it has something to tap (period started or ended). */
+html[data-homesimple="1"] #homeCycle:not(:has(#hcAct:not([hidden]))) { display: none; } html[data-homesimple="1"] #hcHide { display: none; }
+/* Cycle: explanations out of view, and logging as its own page (js/cycle/plain.js, 1 Jan 2027). */
+#cycleRoot [data-plain] { display: none; }
+html[data-homesimple="1"] #cycleRoot:not(.cy-logpage) #cyLogBox { display: none; }
+#cycleRoot.cy-logpage > :not(#cyRest), #cycleRoot.cy-logpage > #cyRest > summary, #cycleRoot.cy-logpage #cyRest > .cy-group-in > :not(#cyLogBox), #cycleRoot.cy-logpage #cyLogBox > summary { display: none; }
+#cycle:has(> .cy-logpage) > label, #cycle:has(> .cy-logpage) > #cycleShowNote, html[data-homesimple="1"] #cycle:has(#cyRest:not([open])) > label.check { display: none; }
+.cy-logback { align-self: flex-start; min-height: 44px; }
+html[data-homesimple="1"] #cyLog .grid2 > label.check:has([data-cat]) { border: 1px solid var(--line-strong); border-radius: 999px; padding: 8px 14px; min-height: 44px; } html[data-homesimple="1"] #cyLog label.check:has([data-cat]:checked) { border-color: var(--z2); }
+html[data-homesimple="1"] .cy-dial { width: min(190px, 58vw); } html[data-homesimple="1"] .cy-today { padding-block: 16px; }
+#cycleRoot.cy-logpage #cyLogBox > .cy-group-in, #cycleRoot.cy-logpage #cyRest > .cy-group-in { margin-top: 0; } #cycleRoot.cy-logpage #cyLogBox, #cycleRoot.cy-logpage #cyLog { border: 0; padding-top: 0; }
+#cyLogMore > summary { min-height: 44px; display: flex; align-items: center; }
+/* With the ring: the ring, then the always-there caution, then the rest (1 Jan 2027). */
+#cycleRoot.cy-ring { display: flex; flex-direction: column; } #cycleRoot.cy-ring > * { order: 2; } #cycleRoot.cy-ring > #cyToday { order: 0; } #cycleRoot.cy-ring > .cy-banner { order: 1; text-align: center; }
+html[data-homesimple="1"] #cyComfort .cy-row { align-items: center; }
+
+/* Sign-up (QK, 1 Jan 2027): a bar that moves on every page says enough; the count stays for screen readers. */
+html[data-homesimple="1"] #obStepText { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+html[data-homesimple="1"] .welcome .lab-big b { font-size: min(1rem, 3.7vw); white-space: nowrap; }
+html[data-homesimple="1"] #obHealth .about-q { margin: 0; }
+/* 1 Jan 2027 (QK): "How long have you been training?" on Your week, two by two so the page stays one screen */
+#obLen { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+/* 1 Jan 2027: "Any food allergies?" in Nutrition, one row */
+.alg-row { display: flex; gap: 8px; } .alg-row > button { flex: 1; min-height: 44px; padding-inline: 8px; white-space: nowrap; }
+
+/* Friends' photos (js/community/friends-ui.js, 1 Jan 2027) */
+.fr-pic:empty { min-height: 160px; border-radius: 12px; background: var(--surface-2); }
+.fr-pic img { display: block; width: 100%; max-height: 420px; object-fit: cover; border-radius: 12px; }

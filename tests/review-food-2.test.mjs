@@ -96,7 +96,7 @@ check('Roman Urdu, UK: UK numbers in Roman Urdu', /UK mein emergency ke liye 999
 check('Roman Urdu, unknown place: neutral line', /apne mulk ka emergency number/.test(body(ROMAN, 'Saudi Arabia')) && !/998|1122/.test(body(ROMAN, 'Saudi Arabia')));
 check('red flag, UK: ambulance on 999 only', /\(UK 999\)/.test(body(RED, 'uk')) && !/998|1122/.test(body(RED, 'uk')));
 check('red flag, no country: UAE and Pakistan as before', /UAE 998, Pakistan 1122/.test(body(RED)));
-check('red flag, unchecked country: no number', !/\d{3}/.test(body(RED, 'Canada')) && /call an ambulance now/.test(body(RED, 'Canada')));
+check('red flag, unchecked country: no number', !/\d{3}/.test(body(RED, 'Canada')) && /call an ambulance now/i.test(body(RED, 'Canada')));
 check('preRoute still routes the crisis first, whatever the country', preRoute(CRISIS, { country: 'uk' }).reason === 'Feeling unsafe');
 check('handoverText without a country: unchanged default', handoverText(CRISIS, 'Feeling unsafe') === handoverText(CRISIS, 'Feeling unsafe', 'QK', {}));
 check('crisisLineFor: verified country, default, local', /999/.test(crisisLineFor('en', 'uk')) && /1122/.test(crisisLineFor('en')) && crisisLineFor('en', 'Germany') === null);

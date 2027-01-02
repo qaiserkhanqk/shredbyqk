@@ -1,7 +1,8 @@
 // Running in Urdu on the real screen (30 Dec 2026), at 390 and 320 px: every page is in Urdu from right to left, figures and
 // paces are drawn in their own order, nothing runs off the side, and English comes back whole. Synthetic person only.
 // Run: node tests/run-urdu-ui.cjs   SHOTS=/some/folder saves the pictures (never in the repo).
-const { launch, finishSignUp } = require('./browser.cjs');
+// 2 Jan 2027: weekends are rest days by default, so this file runs on a fixed Wednesday (tests/browser.cjs fixClock), whatever day it is.
+const { launch, finishSignUp, fixClock } = require('./browser.cjs');
 const fs = require('fs'), path = require('path');
 const ROOT = path.resolve(__dirname, '..'), SHOTS = process.env.SHOTS || '';
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml' };
@@ -33,6 +34,7 @@ const LOOK = sel => { const root = document.querySelector(sel); if (!root) retur
     await require('./browser.cjs').withUrdu(c); // 30 Dec 2026: Urdu is tested here, and it ships paused (js/urdu-pause.js)
     await c.route('https://shred.local/**', r => { let p = decodeURIComponent(new URL(r.request().url()).pathname); if (p === '/') p = '/index.html'; const f = path.join(ROOT, p); if (!fs.existsSync(f)) return r.fulfill({ status: 404, body: '' }); r.fulfill({ status: 200, body: fs.readFileSync(f), headers: { 'content-type': TYPES[path.extname(f)] || 'application/octet-stream' } }); });
     await c.route(/^https:\/\/fonts\.(googleapis|gstatic)\.com\//, r => r.fulfill({ status: 200, body: '', headers: { 'content-type': 'text/css' } }));
+    await fixClock(c, undefined, { dateOnly: true });
     await c.addInitScript(MOCK_GEO);
     const p = await c.newPage(); p.on('pageerror', e => errs.push(e.message)); p.on('dialog', d => d.accept());
     const get = (f, a) => p.evaluate(f, a), text = s => get(s => document.querySelector(s)?.innerText || '', s), click = async s => { await get(s => document.querySelector(s).click(), s); await p.waitForTimeout(350); };

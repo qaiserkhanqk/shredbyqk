@@ -79,6 +79,10 @@ export function scanFaceFor(host, done) {
 function ended(r) { const g = giveBack(); if (!g) return false; poor = null; manual = null; g.done(r); return true; }
 export function faceTap(e) { const t = e.target.closest('[data-sc]'); if (!lent || !t) return false; onClick(e); return true; }
 export const dropFaceScan = () => { giveBack(); stopScan(); dropPending(); SC.holdScan(null); };
+/** The finished scan's own picture, for One Scan to show beside its Twin question. Not a copy: it is cleared with the scan. */
+export const faceFrame = () => pending?.canvas || null;
+/** What the unsaved scan pointed at, for marking (js/clip-mark-ui.js). */
+export const faceAreas = () => (pending ? { found: SC.workAreas(pending.outcome.zones, SC.VIEWS.length).map(a => a.sign), unread: SC.unreadViews(pending.outcome.zones).map(v => v.id) } : null);
 export async function saveFaceScan() {
   if (!pending || !SC.canSave(pending.outcome)) return { ok: false, gone: true };
   storeCheck(SC.toCheck(pending.outcome, { id: Date.now(), at: pending.at, provider: provider().id })); dropPending(); return { ok: true }; // numbers only: a photo is kept only from the Skin page's own tick
@@ -129,7 +133,7 @@ function renderResult() {
   if (page != null && pending && areas[page]) { el.innerHTML = storyHTML(areas, prev, item); return drawMap(item); }
   el.innerHTML = `<div class="sc-map"><canvas id="scCanvas" aria-label="Your scan"></canvas><p class="muted small" id="scNoPhoto" hidden style="margin:0">Photo not kept.</p>
       ${pic ? `<div class="sc-views" id="scView" role="group" aria-label="Views">${[{ id: 'photo', label: 'Photo' }, { id: 'all', label: 'All' }, ...on].map(v => `<button type="button" class="chip ${view === v.id ? 'on' : ''}" data-sc="view" data-view="${v.id}" aria-pressed="${view === v.id}">${FX.TINT[v.id] ? `<i style="background:rgb(${FX.TINT[v.id]})"></i>` : ''}${esc(v.label)}</button>`).join('')}</div>` : ''}</div>
-    <div class="card-head"><b id="scHead" tabindex="-1">${areas.length ? 'Areas to work on' : 'Nothing stood out'}</b><span class="muted small">${pending ? '' : day(item.at)}</span></div>
+    <div class="card-head"><b id="scHead" tabindex="-1">${esc(SC.heading(item.zones))}</b><span class="muted small">${pending ? '' : day(item.at)}</span></div>
     <div class="sc-areas" id="scSummary">${areas.map(a => areaHTML(a, prev, item)).join('')}</div>
     ${unreadHTML(item)}
     <button type="button" class="cta" data-sc="routine" id="scRoutine">My routine</button>
@@ -441,7 +445,7 @@ function finish(active) {
     pending = { outcome, canvas: L.canvas, maps: L.maps, rect: L.rect, pics: {}, facing, at: Date.now() }; keepNow = null;
     const first = SC.workAreas(outcome.zones)[0]; page = first ? 0 : null; view = first ? first.sign : 'all';
   }
-  if (ended(outcome.ok ? { ok: true } : { ok: false, why: outcome.reason?.text })) return;
+  if (ended(outcome.ok ? { ok: true } : { ok: false, why: outcome.reason?.text, refused: true })) return;
   renderSkinCheck().then(() => $('#scResult').scrollIntoView?.({ block: 'start' }));
 }
 /** The scan's numbers for the routine: the saved record, or this unsaved one held in memory only. */

@@ -42,6 +42,7 @@ export const AGE_ASKED = Object.freeze(['heart', 'stroke', 'cancer']);
 /** Age bands for "their age when it started". '50plus' is the old second band, still read. The 55 and 65 lines are the
  *  ones heart guidelines use (a man affected before 55, a woman before 65). */
 export const AGES = Object.freeze([['unknown', 'Not sure'], ['before50', 'Before 50'], ['50to54', '50 to 54'], ['55to59', '55 to 59'], ['60to64', '60 to 64'], ['65plus', '65 or older']]);
+import { nameFoods } from './food-names.js'; // foods this member may have (1 Jan 2027)
 const AGE_TEXT = Object.freeze({ before50: ', before 50', '50to54': ', at 50 to 54', '55to59': ', at 55 to 59', '60to64': ', at 60 to 64', '65plus': ', at 65 or older', '50plus': ', at 50 or older' });
 export const SEXES = Object.freeze([['unknown', 'Not sure'], ['female', 'Female'], ['male', 'Male']]);
 /** First-degree relatives: the ones screening guidelines mean by "close relative". */
@@ -220,6 +221,11 @@ const EMPH = Object.freeze({
   boneFood: { area: 'food', text: 'Have calcium-rich and protein foods most days: dahi, milk, paneer, daal, eggs or fish.', source: SRC.boneFood, prefer: ['calcium', 'protein'] },
   move: { area: 'train', text: 'Regular movement is linked with better mood in large studies. A daily walk counts.', source: SRC.schuch },
 });
+const FOODS_IN = Object.freeze({
+  fibre: S => `Have a high-fibre food at most meals: ${nameFoods(S, [['daal'], ['chana'], ['vegetables'], ['fruit'], ['wholegrain roti', 'gluten'], ['oats', 'gluten']])}.`,
+  dash: S => `Go easy on salt, and have plenty of ${nameFoods(S, [['vegetables'], ['fruit'], ['dahi or milk', 'dairy']], 'and')}.`,
+  boneFood: S => `Have calcium-rich and protein foods most days: ${nameFoods(S, [['dahi', 'dairy'], ['milk', 'dairy'], ['paneer', 'dairy'], ['daal'], ['leafy greens'], ['eggs', 'egg'], ['fish', 'fish']])}.`,
+});
 const EMPH_FOR = Object.freeze({ diabetes: ['aerobic', 'fibre'], heart: ['aerobic', 'fibre'], stroke: ['aerobic', 'dash', 'bpCheck'], chol: ['aerobic', 'fibre'], bp: ['aerobic', 'dash', 'bpCheck'], bone: ['bone', 'boneFood'], depression: ['move'] });
 export const EMPHASIS_NOTE = 'General advice that suits everyone, put first because of what you noted. It does not mean you have or will get the condition, and it never changes your targets.';
 /**
@@ -234,7 +240,7 @@ export function emphasis(S, { hold = false } = {}) {
     if (r.k === 'diabetes' && (r.type === 'type1' || r.type === 'other')) continue; // lifestyle evidence is for type 2
     for (const id of EMPH_FOR[r.k] || []) { if (!by.has(id)) by.set(id, new Set()); by.get(id).add(NAMES[r.k]); }
   }
-  return [...by.entries()].map(([id, set]) => ({ id, ...EMPH[id], because: [...set] })).filter(x => !(hold && x.area === 'train')).sort((a, b) => b.because.length - a.because.length);
+  return [...by.entries()].map(([id, set]) => ({ id, ...EMPH[id], ...(FOODS_IN[id] ? { text: FOODS_IN[id](S) } : {}), because: [...set] })).filter(x => !(hold && x.area === 'train')).sort((a, b) => b.because.length - a.because.length);
 }
 
 /* ---------- 3. Blood tests worth asking a doctor about ---------- */

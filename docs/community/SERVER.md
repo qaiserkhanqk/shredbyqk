@@ -6,6 +6,22 @@ Nothing here has been run on the real server. These are files only.
 
 1. `supabase/migrations/20261225_club_a.sql` (Stage A)
 2. `supabase/migrations/20261226_club_c.sql` (Stage C; needs Stage A first)
+3. `supabase/migrations/20270101_club_friends.sql` (friends' numbers and photos, 1 Jan 2027; needs Stage A first). It sets up
+   a daily job that deletes photos past 30 days. Before turning `f1` on, check this returns one active row:
+   `select jobname, schedule, active from cron.job where jobname = 'club-friends-daily';`
+   Before turning `f1` on, also name at least two moderators, so one can review a report about the other:
+   `insert into public.friend_moderators (user_id) values ('<user id>');`
+   To lift a suspension: `delete from public.friend_suspended where user_id = '<user id>';`
+   Decided reports and ended agreements are deleted after 12 months (`clubx.friend_clean`); QK and an adviser still have to
+   confirm that number, then it goes in the policy.
+   Alerts: the hourly job (`tools/push-checkins.mjs`) sends one when something is reported and again a day later while it
+   still waits. It needs the notification keys (`vapidPublicKey` in `js/cloud-config.js` is still empty, and the GitHub
+   secrets), then each moderator taps "Alert this phone" in the card on the coach page. It does not reach the installed
+   iPhone app, which cannot receive this kind of notification: use a computer, an Android phone, or Shred added to the
+   iPhone Home Screen from Safari. Not tested on a real phone.
+   Photos: each is checked for nudity on the phone first (`models/photo-check/LICENCE.md` has the source and the limits).
+   They review reports on the coach page, under "Reported by friends". Nothing alerts them, so they must look.
+   Its rollback, `rollback/20270101_club_friends_down.sql`, runs before the other two.
 
 Stage B needs no server tables in this build (its optional celebration reuses Stage A's shared wins and is off).
 

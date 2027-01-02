@@ -53,6 +53,14 @@ export function secondaryShown(visible = [], keep = 1) {
   return SECONDARY.filter(id => visible.includes(id)).slice(0, keep);
 }
 
+/** The order of the cards waiting for Home's ONE extra place (js/ux-fold.js). list: [{ id, warn, early }], already in Home's order.
+ *  2 Jan 2027: on a day the early illness offer shows, it is first in line, so it never waits behind "Show another"; help and
+ *  warnings still come before it. On every other day the order is left exactly as it was. */
+export function extraOrder(list = []) {
+  if (!list.some(c => c.early)) return [...list];
+  return [...list.filter(c => c.warn && !c.early), ...list.filter(c => c.early), ...list.filter(c => !c.warn && !c.early)];
+}
+
 /** One short reason for the Today card's action (brief: "one next action with time and reason"). */
 // 19 Dec 2026 (journey brief check 05): the reason now reads the same facts as the choice (eyebrow, hour, meals logged),
 // so a calm focus is never explained as "It is late" in the afternoon, and food after a logged meal never says

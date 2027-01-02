@@ -51,6 +51,27 @@ ok('only earlier sets count', H.toBeat(log, 'squat', 90, { before: T + 10 * D })
 ok('bodyweight: one more rep than the most so far', JSON.stringify(H.toBeat([{ ex: 'pushup', reps: 15, at: T }], 'pushup', 0)) === '{"kind":"reps","reps":16}');
 ok('a weighted lift asked about with no weight: no hint', H.toBeat(log, 'squat', 0) === null);
 ok('never asks for a silly number of reps', H.toBeat([set(100, 12, 0), set(50, 35, 1)], 'squat', 50) === null);
+// One-rep max against the last one, and the sessions that set a best (1 Jan 2027).
+{ const o = H.oneRep(log, 'squat');
+  ok('one-rep max: the newest session, and the change against the one before', Math.abs(o.kg - e1rm(90, 4)) < 1e-9 && o.at === days[2].at && Math.abs(o.prev.kg - e1rm(85, 5)) < 1e-9 && Math.abs(o.change - (o.kg - o.prev.kg) / o.prev.kg) < 1e-9, o);
+  ok('one session: an estimate with no change to show', H.oneRep([set(80, 5, 0)], 'squat').change === null && H.oneRep([set(80, 5, 0)], 'squat').prev === null);
+  ok('nothing to estimate from: null', H.oneRep([], 'squat') === null && H.oneRep([{ ex: 'pushup', reps: 20, at: T }], 'pushup') === null && H.oneRep([set(60, 20, 0)], 'squat') === null);
+  const r = H.recordDays(log, 'squat');
+  ok('records: only sessions that beat everything before, newest first', r.length === 3 && r[0].at === days[2].at && r[2].at === days[0].at && H.recordDays([set(100, 5, 0), set(90, 5, 7), set(101, 5, 14)], 'squat').length === 2, r.map(x => x.at));
+  ok('a record carries reps, weight, % of max, total reps, volume and average intensity', r[0].set.kg === 90 && r[0].set.reps === 4 && Math.round(r[0].pct * 100) === Math.round(90 / e1rm(90, 4) * 100) && r[0].reps === 7 && r[0].volume === 630 && Math.abs(r[0].intensity - 90 / e1rm(90, 4)) < 1e-9, r[0]);
+  ok('average intensity is weighted by reps', Math.abs(H.recordDays([set(100, 5, 0), set(50, 10, 0, { m: 4 })], 'squat')[0].intensity - (100 * 5 + 50 * 10) / 15 / e1rm(100, 5)) < 1e-9);
+  const b = H.board(log);
+  ok('every lift with an estimate, most trained first', b.length === 2 && b[0].ex === 'squat' && b[1].ex === 'bench' && Math.abs(b[0].kg - o.kg) < 1e-9, b); }
+// A lift typed in by hand: history and a record, kept apart from the workouts so nothing that reads training ever sees it.
+{ const now = T + 20 * D, lib = { squat: { name: 'Squat' } }, mk = (x, n = now) => H.entrySet({ ex: 'squat', kg: 120, reps: 1, day: '2026-10-21', ...x }, lib, { sessions: log, now: n });
+  const e = mk({}); ok('an entry holds the lift, the day and a mark', e.ex === 'squat' && e.kg === 120 && e.reps === 1 && e.entry === true && e.at <= now, e);
+  ok('today counts, tomorrow does not', !!mk({}) && mk({ day: '2026-10-22' }) === null && mk({ day: 'soon' }) === null);
+  ok('silly numbers are refused', [{ kg: 0 }, { kg: 1200 }, { reps: 0 }, { reps: 13 }, { ex: 'nope' }].every(x => mk(x) === null));
+  const S = { sessions: log, maxLog: [e] }, all = H.withEntries(S);
+  ok('the records read both lists, in order, and change neither', all.length === log.length + 1 && all.every((s, i) => !i || s.at >= all[i - 1].at) && S.sessions === log && !log.includes(e));
+  ok('no entries: the same list', H.withEntries({ sessions: log }) === log && H.withEntries({}).length === 0);
+  ok('it moves the one-rep max', Math.abs(H.oneRep(all, 'squat').kg - e1rm(120, 1)) < 1e-9);
+  ok('a later, lighter set is not called a new best', (() => { const later = set(100, 1, 21), heavy = l => newBests(l, later).some(b => b.kind === 'weight'); return heavy([...log, later]) && !heavy(H.withEntries({ sessions: [...log, later], maxLog: [e] })); })()); }
 // Sparkline.
 { const s = H.spark([1, 2, 3], { w: 100, h: 20, pad: 0 }); ok('sparkline: rising values run from bottom left to top right', s.d === 'M0 20 L50 10 L100 0' && s.x === 100 && s.y === 0, s); }
 ok('flat values draw a level line; under 2 values draw nothing', H.spark([5, 5], { w: 100, h: 20, pad: 0 }).d === 'M0 10 L100 10' && H.spark([5]) === null && H.spark([]) === null && H.spark(null) === null);

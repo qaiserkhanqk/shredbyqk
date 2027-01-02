@@ -117,6 +117,13 @@ export function found(shots = [], before = () => null) {
   return out;
 }
 
+/** The result's heading. "Nothing stood out" only when every photo meant for scalp skin was read (1 Jan 2027). */
+export function heading(shots = [], areas = found(shots)) {
+  if (areas.some(a => a.value != null)) return 'Areas to work on';
+  const meant = shots.filter(s => s.skin && s.skin.why !== 'none'), read = meant.filter(s => !s.skin.why);
+  return !read.length ? 'Scalp skin not read this time' : read.length < meant.length ? 'Some of your scalp could not be read' : 'Nothing stood out';
+}
+
 /** The plan as two short tick lists. plan: SC.scalpPlan(). Titles only; the full text sits behind each one. */
 export function routine(plan = {}, max = 4) {
   const all = ['care', 'food', 'habits', 'moves'].flatMap(k => plan[k] || []), pick = ids => ids.map(id => all.find(c => c.id === id)).filter(Boolean);

@@ -114,6 +114,10 @@ export const RULES = Object.freeze([
   // "3 of 5" is ours [J]. docs/research/body-load-evidence-2026-12-14.md.
   { id: 'recovery.body-stress-run', tier: 2, area: 'recovery', why: ['bodyLoad'], when: { s: 'bodyLoad', f: 'run', op: '==', v: true }, set: { recovery: 'sleep-early' },
     card: C('Your body stress has been high on 3 of the last 5 days. Your plan stays as written. You can keep it, or choose an easier session for today only.', 'tip', { offer: ['keep', 'easier', 'skip'] }) },
+  // The early signal (1 Jan 2027, js/early-signal.js): an offer only. decideToday adds it after today's plan is settled,
+  // so it never changes, holds or blocks anything by itself. Clinician list: docs/clinical-review/early-signal.md.
+  { id: 'recovery.early-signal', tier: 2, area: 'recovery', why: ['early'], when: { s: 'early' }, set: {},
+    card: C('Two of your night signs have been off your normal two nights running. Want an easier day? Ask a doctor about anything that worries you.', 'tip', { offer: ['keep', 'easier', 'skip'], private: true }) },
   // Without a device (22 Dec 2026, QK one-phone brief §5: "a poor full check-in may offer a lighter workout with
   // confirmation"). When the ONLY evidence for a lighter or shorter session is the person's own check-in answers, the
   // rules above do not change the session by themselves (js/brain-today.js holds them back). This card offers it

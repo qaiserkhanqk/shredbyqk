@@ -110,7 +110,7 @@ function cardHTML(c, d) {
   // A private offer (13 Dec 2026, recovery.md R1): nothing changes until she taps. Easier is for today only, with an Undo.
   const offer = Array.isArray(c.offer) ? `<div class="btn-row" role="group" aria-label="Today's session">${c.offer.map(o => `<button type="button" class="${o === 'easier' ? 'cta' : 'ghost'}" data-bx="offer:${esc(c.id)}:${o}">${OFFER_LABEL[o] || esc(o)}</button>`).join('')}</div>` : '';
   const go = c.go ? `<div class="btn-row"><button type="button" class="ghost" data-bx="go:${c.go}">Open</button></div>` : '';
-  return `<div class="card stack bx-card" data-bxcard="${esc(c.id)}"><span class="eyebrow">${eyebrow}</span><p style="margin:0">${esc(c.text)}</p>${habitBtns(c)}${offer}${go}${c.kind === 'forecast' ? '<div class="btn-row"><button type="button" class="ghost" data-bx="explain">Why?</button></div>' : ''}</div>`;
+  return `<div class="card stack bx-card" data-bxcard="${esc(c.id)}" data-bxkind="${esc(c.kind)}"><span class="eyebrow">${eyebrow}</span><p style="margin:0">${esc(c.text)}</p>${habitBtns(c)}${offer}${go}${c.kind === 'forecast' ? '<div class="btn-row"><button type="button" class="ghost" data-bx="explain">Why?</button></div>' : ''}</div>`;
 }
 export function render() {
   const el = $('#brainHome'); if (!el || !host) return;

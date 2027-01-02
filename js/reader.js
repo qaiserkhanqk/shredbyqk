@@ -2,6 +2,8 @@
 // verse-by-verse recitation that plays on through the surah, "continue reading", bookmarks, text size,
 // and "Memorise" on any verse (it joins the spaced review in Brain → Quran memory).
 // Text is bundled in data/quran/ (built by tools/fetch-quran.mjs) so it opens fast and works offline once seen.
+import { simple } from './steps.js';
+import { silentWav } from './sukoon.js';
 import { loadSurah, quranIndex, playAyah, stopAudio, learnVerse } from './brainui.js';
 import { RECITERS } from './sukoon.js';
 import { buildQueue, createPlayer, offlineState, downloadSurah, removeSurah, canKeepOffline, estimateBytes, fmtMB, URDU } from './surahplay.js';
@@ -24,6 +26,7 @@ export function initReader(c) {
     const [act, arg] = t.dataset.rd.split(':');
     const P = prefs();
     if (act === 'open') { const [s, a] = arg.split('-'); return openSurah(+s, a ? +a : null); }
+    if (act === 'listen') return listenNow(...arg.split('-').map(Number));
     if (act === 'list') { view.s = null; stopPlay(); return renderReader(); }
     if (act === 'play') return playFrom(+arg);
     if (act === 'stop') return stopPlay();
@@ -183,6 +186,15 @@ function stopPlay() {
   const pl = $('#rdPlayer'); if (pl) pl.hidden = true;
 }
 
+/** One tap from the list: opens the surah and plays it (QK, 1 Jan 2027). The player is woken inside the tap, as phones ask. */
+async function listenNow(s, a) {
+  stopPlay(); playerAudio ||= new Audio();
+  const wake = URL.createObjectURL(new Blob([silentWav()], { type: 'audio/wav' }));
+  playerAudio.src = wake; playerAudio.play().then(() => { if (playerAudio.src === wake) playerAudio.pause(); }).catch(() => {});
+  view = { s, jump: a > 1 ? a : null }; await renderReader();
+  if (view.s === s && $('#reader')?.classList.contains('on')) playFrom(a);
+}
+
 /* ---------- Surah list ---------- */
 let index = null;
 async function renderList(el) {
@@ -190,6 +202,7 @@ async function renderList(el) {
   const P = prefs(), last = P.last;
   el.classList.remove('no-tr');
   el.innerHTML = `
+    ${simple() ? `<button type="button" class="cta full" id="rdListen" data-rd="listen:${last ? `${last.s}-${last.a}` : '1-1'}">▶ Listen: ${esc(last?.name || index.surahs[0].name)}</button>` : ''}
     ${last ? `<button type="button" class="card rd-continue" data-rd="open:${last.s}-${last.a}"><span class="eyebrow">Continue reading</span><b>${esc(last.name)} · verse ${last.a}</b></button>` : ''}
     ${P.bookmarks.length ? `<div class="card stack"><b>Bookmarks</b><div class="rd-marks">${P.bookmarks.slice(0, 12).map(b => `<button type="button" class="chip" data-rd="open:${b.s}-${b.a}">${esc(index.surahs[b.s - 1].name)} ${b.s}:${b.a}</button>`).join('')}</div></div>` : ''}
     <label class="field"><span class="sr-only">Find a surah</span><input id="rdSearch" type="search" placeholder="Find a surah: name, number or meaning" value="${esc(query)}" autocomplete="off"></label>

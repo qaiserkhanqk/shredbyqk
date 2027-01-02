@@ -149,7 +149,9 @@ try {
 try {
   const t = M.CATEGORIES.training;
   check('E "training" is an optional category: easier / usual / harder', !!t && JSON.stringify(t.options.map(o => o[0])) === '["easier","usual","harder"]');
-  check('E its explanation says no training advice is given by cycle phase', /no .*advice.*phase|not.*by cycle phase/i.test(t?.why || ''), t?.why);
+  // 1 Jan 2027, changed on purpose: QK asked for a Low or High training label on each phase (a guide only). It used to say
+  // "No training advice is given by cycle phase". It must still say that the plan does not change by phase.
+  check('E its explanation says the plan does not change by cycle phase', /plan does not change by cycle phase/i.test(t?.why || '') && /Low or High/.test(t?.why || ''), t?.why);
   const s = withStarts(fresh(), ['2026-06-01']);
   let e = null; try { M.logDay(s, '2026-06-02', { training: 'harder' }, { today: T, at: AT }); } catch (x) { e = x.code; }
   check('E off until switched on, like every category', e === 'CATEGORY_OFF');

@@ -26,7 +26,7 @@ order('Blood: warnings, results, what changed, then adding', fn(read('js/bloods-
 order('Body composition: tiles, trend, then the cards', fn(read('js/bodycomp-ui.js'), 'export function renderBodyComp', 'WU.bind'), 'bcTiles', 'bcTrend', 'WU.cardHtml', 'bcMeasure');
 order('Club test: notes and progress before filming', fn(read('js/perflab-ui.js'), 'root.innerHTML = `${view.reports.length', 'wire(st, gate)'), 'pfReports', 'progressCard', 'trendHtml', 'pfRecord');
 order('Longevity: the checks before Full scan', fn(read('js/longevity-ui.js'), "$('#lgBio').innerHTML", 'lgNote'), 'lgAlerts', 'id="lgAssess"', 'id="lgOneScan"');
-order('Cycle: today, calendar and history, then next period and logging', fn(read('js/cycle/ui.js'), 'root.innerHTML = [banner()', 'cyLearnBox'), 'todayHTML', 'doctorHTML', 'cyHistoryBox', 'cyNextBox', 'cyLogBox');
+order('Cycle: her numbers, today, calendar and history, then next period and logging', fn(read('js/cycle/ui.js'), 'root.innerHTML = [banner()', 'cyLearnBox'), 'numbersHTML', 'todayHTML', 'doctorHTML', 'cyHistoryBox', 'cyNextBox', 'cyLogBox');
 const fold = read('js/ux-fold.js'); ok('Me: strength and charts come straight after this week', /id: 'meCharts'[^\n]*before: '\[data-go="report"\]'/.test(fold)); ok('Mind: recent changes are not behind a fold', !/q: \[[^\]]*#mindRecent/.test(fold));
 // The style sheet sets its own order on Mind, so the page order alone proves nothing there (seen on screen 1 Jan 2027).
 const css = read('css/styles.css'), num = re => +(css.match(re)?.[1] ?? NaN);

@@ -91,14 +91,15 @@ check('chai after 6pm → slept less (sleep wording)', is2?.outcome === 'sleep' 
 {
   let shown = 0, tests = 0;
   for (let s = 0; s < 300; s++) {
-    const r = lcg(1000 + s), tg = {}, weights = [], mornings = [], log = [];
+    const r = lcg(1000 + s), tg = {}, weights = [], mornings = [], log = [], rhr = {};
     for (let n = 90; n >= 0; n--) {
       if (n > 0) { const t = T.TAGS.filter(() => r() < 0.2).map(x => x.id); if (t.length) tg[keyAgo(n)] = t; }
       if (r() < 0.7) weights.push({ at: at(n), kg: Math.round((75 + gauss(r) * 0.5) * 10) / 10 });
       if (r() < 0.6) mornings.push({ at: at(n), feel: ['great', 'ok', 'rough'][Math.floor(r() * 3)], sleepH: Math.round((7 + gauss(r)) * 2) / 2 });
+      if (r() < 0.9) rhr[keyAgo(n)] = { value: Math.round(58 + gauss(r) * 2.5) };
       if (n > 0 && r() < 0.6) log.push({ at: at(n, 13), meal: 'Lunch', kcal: 1000 + gauss(r) * 250 }, { at: at(n, 20), meal: 'Dinner', kcal: 1000 + gauss(r) * 250 });
     }
-    const res = T.patterns({ tags: tg, weights, mornings, kcalOver: T.kcalOverByDay(log, () => 2000, {}, now), now });
+    const res = T.patterns({ tags: tg, weights, mornings, kcalOver: T.kcalOverByDay(log, () => 2000, {}, now), rhr, now });
     shown += res.insights.length; tests += res.insights.length + res.progress.length;
   }
   const rate = shown / tests;

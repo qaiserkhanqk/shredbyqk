@@ -1,4 +1,5 @@
 // Sukoon screen and live session. Flow: pick a goal → rate tension → breathe (tones optional) → listen → dua → rate again.
+import { simple } from './steps.js';
 import { measureCamera } from './vitals.js';
 import { wellTime } from './signup-uses.js';
 import { CRISIS_FULL } from './safety.js';
@@ -107,6 +108,10 @@ let once = null; // minutes for the next session only
 export function startCalmNow(o = {}) { once = CALM_MINUTES.includes(o?.minutes) ? o.minutes : null; if (GOAL[o?.goal]) { goalId = o.goal; try { renderCalm(); } catch {} } askBefore(); }
 
 export function renderCalm() {
+  if (simple() && !$('#calmMore')) { // 1 Jan 2027: the four tools are on Mind too, so here they wait under one row
+    const d = document.createElement('details'); d.className = 'card fold-more'; d.id = 'calmMore'; d.innerHTML = '<summary><span>More tools</span></summary><div class="stack fold-body"></div>';
+    $('#calmTools').before(d); d.lastElementChild.append($('#calmTools'), $('#calmTools2'));
+  }
   const g = GOAL[goalId], p = prefs();
   $('#calmGoals').innerHTML = GOALS.map(x => `<button type="button" class="goal ${x.id === goalId ? 'on' : ''}" data-goal="${x.id}" aria-pressed="${x.id === goalId}"><b>${esc(x.name)}</b><span>${esc(x.blurb)}</span></button>`).join('');
   const sec = secular(ctx.S), rec = recitationOn(ctx.S, p), du = duaOn(ctx.S, p), open = faithUnchosen(ctx.S, p);

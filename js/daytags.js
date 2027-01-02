@@ -7,17 +7,19 @@
 //   - weight: next-morning weigh-in minus the last weigh-in on that day or up to 3 days before (kg)
 //   - feel:   the next morning's "How do you feel?" check (0–100; js/load.js Hooper items, else Great/OK/Rough)
 //   - sleep:  hours slept that night, from the next morning's check
+//   - rhr:    resting heart rate the next morning, from the watch (1 Jan 2027; not with a medicine that changes it)
 //   - kcal:   calories logged that day minus that day's target (fully logged days only)
 // Rules (tested in tests/daytags.test.mjs):
 //   - only the last 90 days count; a tag needs at least 5 tagged and 5 untagged days with that outcome
 //   - a difference is shown only when it is bigger than day-to-day noise: the gap between the two averages must be at
-//     least 3 standard errors (Welch t ≥ 3), AND at least a practical size (0.2 kg, 10 points, 0.5 h, 150 kcal).
-//     Each tag is checked on 4 outcomes, so 3 (not the usual 2) keeps chance findings rare: in a null simulation with no
+//     least 3 standard errors (Welch t ≥ 3), AND at least a practical size (0.2 kg, 10 points, 0.5 h, 2 bpm [J], 150 kcal).
+//     Each tag is checked on 5 outcomes, so 3 (not the usual 2) keeps chance findings rare: in a null simulation with no
 //     real effect (tests/daytags.test.mjs, 300 people × 9 tags × 90 days) about 4% of tags showed a chance pattern at
 //     t ≥ 3, against about 10% at 2.5 and 25% at 2. Invented data, not a real-world error rate.
 //   - the words are always "pattern" and "usually", never "cause", never medical.
 import { eatenEntries } from './fooddays.js'; // the one list of food eaten (26 Dec 2026, audit J11)
 import { dayKey } from './weekly.js';
+import { pageNights } from './daily-inputs.js';
 
 const DAY = 864e5;
 export const WINDOW_DAYS = 90;
@@ -44,6 +46,7 @@ export const OUTCOMES = {
   weight: { min: 0.2, floorSd: 0.15 },
   feel: { min: 10, floorSd: 8 },
   sleep: { min: 0.5, floorSd: 0.3 },
+  rhr: { min: 2, floorSd: 1.5 }, // [J]
   kcal: { min: 150, floorSd: 100 },
 };
 
@@ -65,6 +68,29 @@ export function toggleTag(tags, key, id) {
   return tags;
 }
 
+/* ---------- The member's own items (1 Jan 2027): F = S.food. A mark is a day tag; F.dayNotes[day][id] = { n, at: 'HH:MM' } holds how many and when ---------- */
+/** Add an item. Returns it (the same name twice is the same item), or null when the name is empty or the list is full. */
+export function addCustom(F, label) {
+  const clean = String(label || '').replace(/\s+/g, ' ').trim().slice(0, 30), id = customId(clean); if (id === 'c:') return null;
+  const list = (F.customTags ||= []), had = list.find(c => c.id === id); if (had) return had;
+  if (list.length >= MAX_CUSTOM) return null;
+  const c = { id, label: clean }; list.push(c); return c;
+}
+/** Had it that day: n times (0 takes the mark off), at a time. Leaves out what is not given. */
+export function markItem(F, key, id, { n, at } = {}) {
+  const tags = (F.dayTags ||= {}), notes = (F.dayNotes ||= {}), on = (tags[key] || []).includes(id), want = n == null ? true : +n > 0;
+  if (on !== want) toggleTag(tags, key, id);
+  if (!want) { if (notes[key]) { delete notes[key][id]; if (!Object.keys(notes[key]).length) delete notes[key]; } return; }
+  const e = ((notes[key] ||= {})[id] ||= { n: 1 });
+  if (n != null) e.n = Math.min(20, Math.max(1, Math.round(+n)));
+  if (at !== undefined) { if (/^([01]\d|2[0-3]):[0-5]\d$/.test(at || '')) e.at = at; else delete e.at; }
+}
+/** Take an item out, with its marks. */
+export function removeCustom(F, id) {
+  F.customTags = (F.customTags || []).filter(c => c.id !== id);
+  for (const k of Object.keys(F.dayTags || {})) if (F.dayTags[k].includes(id)) markItem(F, k, id, { n: 0 });
+}
+
 /** Morning check → 0–100 (higher is better). Hooper items when present (absolute scale), else the one-tap feel. */
 export function morningScore(c) {
   if (!c) return null;
@@ -79,7 +105,7 @@ const addDays = (key, n) => dayKey(Date.parse(key + 'T12:00') + n * DAY);
  * Outcomes per day: { 'YYYY-MM-DD': { weight?, feel?, sleep?, kcal? } } for the window ending yesterday.
  * o: { weights: [{at, kg}], mornings: [{at, feel, sleepH, sleepQ…}], kcalOver: { dayKey: number }, now, days }
  */
-export function dayOutcomes({ weights = [], mornings = [], kcalOver = {}, now = Date.now(), days = WINDOW_DAYS } = {}) {
+export function dayOutcomes({ weights = [], mornings = [], nights = {}, kcalOver = {}, rhr = {}, now = Date.now(), days = WINDOW_DAYS } = {}) {
   const ws = weights.filter(w => w.kg > 0 && w.at <= now).sort((a, b) => a.at - b.at);
   const wByDay = {};
   for (const w of ws) (wByDay[dayKey(w.at)] ||= []).push(w);
@@ -96,6 +122,8 @@ export function dayOutcomes({ weights = [], mornings = [], kcalOver = {}, now = 
     }
     const m = mByDay[next];
     if (m) { const s = morningScore(m); if (s != null) o.feel = s; if (+m.sleepH > 0) o.sleep = +m.sleepH; }
+    if (o.sleep == null && +nights[next] > 0) o.sleep = +nights[next]; // typed on the Sleep page
+    if (+rhr[next]?.value > 0) o.rhr = +rhr[next].value;
     if (Number.isFinite(kcalOver[k])) o.kcal = kcalOver[k];
     if (Object.keys(o).length) out[k] = o;
   }
@@ -124,6 +152,7 @@ export function insightLine(p) {
   if (p.outcome === 'weight') return `${on}, your next-morning weight was usually ${r1(Math.abs(d))} kg ${up ? 'higher' : 'lower'} than after other days.`;
   if (p.outcome === 'feel') return `${on}, your next-morning check-in was usually ${up ? 'better' : 'rougher'} (about ${Math.round(Math.abs(d))} points out of 100) than after other days.`;
   if (p.outcome === 'sleep') return `${on}, you usually slept about ${r1(Math.abs(d))} hours ${up ? 'more' : 'less'} that night than after other days.`;
+  if (p.outcome === 'rhr') return `${on}, your resting heart rate the next morning was usually ${Math.round(Math.abs(d))} bpm ${up ? 'higher' : 'lower'} than after other days.`;
   return `${on}, you usually ate about ${kc(Math.abs(d))} kcal ${up ? 'more' : 'less'} against your target than on other days.`;
 }
 
@@ -134,8 +163,8 @@ export function insightLine(p) {
  *  - insights: strongest first, one per tag (its clearest outcome)
  *  - progress: tags not yet showing a pattern, with how many more tagged days they need (0 = enough days, no clear pattern)
  */
-export function patterns({ tags = {}, custom = [], weights = [], mornings = [], kcalOver = {}, now = Date.now() } = {}) {
-  const out = dayOutcomes({ weights, mornings, kcalOver, now });
+export function patterns({ tags = {}, custom = [], weights = [], mornings = [], nights = {}, kcalOver = {}, rhr = {}, now = Date.now() } = {}) {
+  const out = dayOutcomes({ weights, mornings, nights, kcalOver, rhr, now });
   const keys = Object.keys(out);
   const today = dayKey(now), from = dayKey(now - WINDOW_DAYS * DAY);
   const inWin = Object.keys(tags).filter(k => k >= from && k < today);
@@ -188,6 +217,7 @@ export function kcalOverByDay(log = [], targetFor, incomplete = {}, now = Date.n
 export function patternsFromState(S, { targetFor, now = Date.now() } = {}) {
   const f = S.food || {};
   const weights = [...(f.weights || []), ...(S.scans || []).filter(s => +s.weight > 0).map(s => ({ at: s.at, kg: +s.weight }))];
-  return patterns({ tags: f.dayTags || {}, custom: f.customTags || [], weights, mornings: S.readiness || [],
+  return patterns({ tags: f.dayTags || {}, custom: f.customTags || [], weights, mornings: S.readiness || [], nights: Object.fromEntries(pageNights(S, { now }).map(x => [x.day, x.h])),
+    rhr: S.profile?.health?.betaBlockers || S.profile?.health?.bpMeds ? {} : S.health?.data?.daily?.resting_hr || {},
     kcalOver: kcalOverByDay(f.log || [], targetFor, f.incomplete || {}, now), now });
 }

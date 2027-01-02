@@ -1,0 +1,31 @@
+// Longevity, simple (QK, 1 Jan 2027; js/steps.js). Used as a member uses it, each check to its result. Made-up data.
+const { launch, fixClock } = require('./browser.cjs'), { serve, eightWeeks, WHEN } = require('../tools/simplify/lib.cjs'), { foodMember } = require('../tools/simplify/food-member.cjs');
+let n = 0, bad = 0; const check = (m, c, x = '') => { n++; if (!c) bad++; console.log(`${c ? 'ok  ' : 'FAIL'} ${m}${c ? '' : ' ' + String(x).slice(0, 400)}`); };
+(async () => {
+  const b = await launch(), base = await foodMember(await eightWeeks(), +new Date(WHEN)), errs = [];
+  const c = await b.newContext({ serviceWorkers: 'block', viewport: { width: 375, height: 812 }, hasTouch: true, timezoneId: process.env.TZ || 'Asia/Dubai', locale: 'en-GB', reducedMotion: 'reduce' });
+  await serve(c); await c.addInitScript(s => { try { localStorage.setItem('shred_launch_flags_v1', '{}'); localStorage.setItem('qk_meopen', '0'); if (!localStorage.getItem('shred_qk_v1')) localStorage.setItem('shred_qk_v1', s); } catch {} }, JSON.stringify({ ...base, readiness: [] }));
+  const p = await c.newPage(); p.setDefaultTimeout(30000); p.on('pageerror', e => errs.push(e.message)); await fixClock(p, WHEN).catch(() => {});
+  await p.goto('https://shred.local/', { waitUntil: 'domcontentloaded', timeout: 90000 }); await p.waitForFunction(() => window.__shred, null, { timeout: 60000 }); await p.evaluate(() => window.__shred.tab('longevity')); await p.waitForTimeout(1200);
+  const wait = (t = 500) => p.waitForTimeout(t), vis = s => p.isVisible(s).catch(() => false), txt = s => p.innerText(s).catch(() => ''), top = s => p.evaluate(s => document.querySelector(s).getBoundingClientRect().top + scrollY, s);
+  const S = f => p.evaluate(f), lg = async () => { await S(() => window.__shred.tab('longevity')); await p.click('.tabs [data-tab=longevity]'); await wait(700); };
+  const more = async q => { if (!(await S(() => document.querySelector('#lgMore').open))) await p.click('#lgMore summary'); await wait(200); await p.click('#lgMore ' + q); await wait(); };
+  check('nothing scanned: the scan leads, then four big rings', await S(() => { const y = q => document.querySelector(q).getBoundingClientRect().top; return y('#lgOneScan') < y('#lgAssess') && document.querySelectorAll('#lgAssess .lg-big').length === 4; }), await txt('#lgBio'));
+  await S(() => { window.__shred.S.posture = { at: Date.now(), views: {}, findings: ['a', 'b'], routine: [], done: [] }; }); await S(() => window.__shred.tab('today')); await lg();
+  check('scanned: the results lead and the number is inside the ring', await S(() => { const y = q => document.querySelector(q).getBoundingClientRect().top; return y('#lgOneScan') > y('#lgAssess') && document.querySelector('#lgAssess [data-rec=posture] .num').textContent === '2'; }), await txt('#lgBio'));
+  await more('[data-lgact=fit]'); check('an open check has the page to itself', !(await vis('#lgAssess')) && !(await vis('#lgOneScan')) && !(await vis('#lgMore')));
+  check('Fitness: one box', await vis('#lg4FWaist') && !(await vis('#lg4FRhr')) && !(await vis('[data-lg4fit]')));
+  await p.click('[data-stepnext]'); check('an empty box does not go on', await vis('#lg4FWaist'));
+  await p.fill('#lg4FWaist', '20'); await p.click('[data-stepnext]'); await p.fill('#lg4FRhr', '62'); await p.click('[data-stepnext]'); await p.click('#lg4FQ .fq-opt'); await p.click('[data-lg4fit]'); await wait();
+  check('a wrong waist opens the waist again and says so', await vis('#lg4FWaist') && /waist/i.test(await txt('#lg4FitErr')));
+  await p.fill('#lg4FWaist', '78'); await p.click('[data-stepnext]'); await p.click('[data-stepnext]'); await p.click('[data-lg4fit]'); await wait(); check('the result leads', /age group/.test(await txt('#lg4FitRes')));
+  await p.click('[data-lg4back]'); await wait(); await more('[data-lgact=met]'); check('Metabolic: five rows, no open form', (await p.$$('.lg4-rows li')).length === 5 && !(await vis('#lg4MWaist')));
+  await p.click('[data-lg4add=bp]'); check('Add opens its own box', await S(() => document.activeElement.id === 'lg4Sys'));
+  await lg(); await more('[data-go=braincheck]'); await p.waitForSelector('#bcCheck [data-bcform=phq4]'); await wait(); check('Brain: "See a doctor if" in view, no questions yet', await vis('#braincheck .lp-doctor') && !(await vis('#bcForm')));
+  await p.click('#bcCheck summary'); await p.click('#bcCheck [data-bcform=phq9]'); check('one question, with Help now', (await p.$$('#bcForm [data-bcans]')).length === 4 && await vis('#bcForm [data-go=help]'));
+  for (let i = 0; i < 8; i++) await p.click('#bcForm [data-v="0"]'); check('no help card yet', !(await vis('#bcSupport'))); await p.click('#bcForm [data-v="1"]'); await wait(); check('a self-harm answer shows help at once, before saving', await vis('#bcSupport') && await vis('[data-bcsave]'));
+  await lg(); await more('[data-go=gut]'); await p.waitForSelector('[data-gutone]'); for (let i = 0; i < 3; i++) { await p.click('[data-gutone]'); await wait(200); } check('Gut: three taps and it is saved', /Done for today/.test(await txt('#gutCheckIn')) && await S(() => window.__shred.S.gut.log.length === 1)); check('Gut: "See a doctor if" in view', await vis('#gut .lp-doctor'));
+  await lg(); await p.click('#lgAssess [data-go=vitals]'); await p.waitForSelector('#vHr[data-easy]'); check('Body check: Start, and its full name kept for a screen reader', (await txt('#vHr')) === 'Start' && /Measure heart rate/.test(await p.getAttribute('#vHr', 'aria-label'))); check('Body check: "See a doctor if" in view', await vis('#vitals .lp-doctor'));
+  check('nothing wider than the screen', await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth)); check('no errors', !errs.length, errs.join(' | '));
+  console.log(bad ? `longevity-simple-ui: ${bad} of ${n} FAILED` : `longevity-simple-ui: all ${n} pass`); await b.close(); process.exit(bad ? 1 : 0);
+})().catch(e => { console.log('FAIL stopped: ' + e.message); process.exit(1); });

@@ -167,6 +167,10 @@ export class Cloud {
   prizes({ signal } = {}) { return this.req('/rest/v1/rpc/my_prizes', { method: 'POST', body: {}, signal }); }
   // The board choice with the moment it was made (supabase/migrations/20261218_board_consent.sql, 18 Dec 2026). Older
   // servers answer 404 and pushAll falls back to the board_opt_in column.
+  // One board for the whole app (supabase/migrations/20270101_app_board.sql, 1 Jan 2027). 404: the server has no such board yet.
+  appBoardChoose({ state, name, at, adult }) { return this.req('/rest/v1/rpc/app_board_choose', { method: 'POST', body: { p_state: state, p_name: name || null, p_choice_at: at != null ? new Date(at).toISOString() : null, p_adult: adult === true } }); }
+  async appBoard(period, { signal } = {}) { const rows = await this.req('/rest/v1/rpc/app_board', { method: 'POST', body: { p_period: period }, signal }); if (!Array.isArray(rows) || rows.some(r => r.period !== period)) throw Object.assign(new Error('board reply for another period'), { status: 409 }); return rows; }
+  appBoardReport(ref) { return this.req('/rest/v1/rpc/app_board_report', { method: 'POST', body: { p_ref: ref } }); }
   boardConsent({ state, at, key }) {
     return this.req('/rest/v1/rpc/board_consent', { method: 'POST', body: { p_state: state, p_choice_at: at != null ? new Date(at).toISOString() : null, p_key: key, p_version: 1 } });
   }

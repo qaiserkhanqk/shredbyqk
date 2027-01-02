@@ -20,6 +20,7 @@
 //   size              ease 5% (learning) or 10% and one set fewer on the extras (personal); push one set more   [J]
 import { eatenEntries } from './fooddays.js'; // the one list of food eaten (26 Dec 2026, audit J11)
 import { e1rm } from './progression.js';
+import { pageNights } from './daily-inputs.js';
 
 const DAY = 864e5, WEEK = 7 * DAY;
 const real = s => s && !s.demo;
@@ -72,7 +73,7 @@ export function learned(S, { now = Date.now(), targets = null, planned = null } 
 
   // Recovery: the morning check over 4 weeks; before that, the sign-up answers (1–10, higher sleep is better).
   const rs = (S.readiness || []).filter(r => now - r.at < 28 * DAY && r.at <= now);
-  const hrs = rs.map(r => +r.sleepH).filter(h => h > 0);
+  const hrs = [...rs.map(r => +r.sleepH), ...pageNights(S, { now }).filter(x => now - x.at < 28 * DAY).map(x => x.h)].filter(h => h > 0);
   const rough = rs.filter(r => r.feel === 'rough' || (r.sleepQ ?? 0) >= 6 || (r.fatigue ?? 0) >= 6).length;
   const stressed = rs.filter(r => (r.stress ?? 0) >= 5).length;
   let level = 'normal';

@@ -15,7 +15,9 @@ export const isPage = el => !!el?.matches?.(PAGE);
 export const openPages = () => (on() ? [...doc.querySelectorAll('.screen.on details[open]')].filter(isPage) : []);
 export function closeTop() { const p = openPages().pop(); if (!p) return false; p.open = false; return true; }
 /** Open the page (or pages) around an element, so a button elsewhere can lead to it. */
-export function openTo(el) { if (on() && !openPages().length) backTo = globalThis.scrollY || 0; for (let d = el?.closest?.('details'); d; d = d.parentElement?.closest('details')) d.open = true; }
+/** Set by js/foodviews.js: to(el) before a card is opened from elsewhere, fresh(id) on a fresh visit to a screen. */
+export const hooks = { to: null, fresh: null };
+export function openTo(el) { hooks.to?.(el); if (on() && !openPages().length) backTo = globalThis.scrollY || 0; for (let d = el?.closest?.('details'); d; d = d.parentElement?.closest('details')) d.open = true; }
 
 let backTo = 0, last = null; // last: the page being read, so one that is drawn again (a saved result, a check-in) keeps its place
 export function initPages() {
@@ -36,7 +38,7 @@ export function initPages() {
   doc.addEventListener('keydown', e => { if (e.key === 'Escape' && ![...doc.querySelectorAll('.sheet-wrap')].some(w => !w.hidden) && closeTop()) e.stopPropagation(); }, true);
 }
 /** A fresh visit to a screen: it starts at its own first page. */
-export function closeAll(id) { if (!on()) return; backTo = 0; last = null; for (const d of doc.getElementById(id)?.querySelectorAll('details[open]') || []) if (isPage(d)) { d.open = false; d.dispatchEvent(new Event('toggle')); } } // said at once: a screen that remembers its open section redraws right after this
+export function closeAll(id) { if (!on()) return; hooks.fresh?.(id); backTo = 0; last = null; for (const d of doc.getElementById(id)?.querySelectorAll('details[open]') || []) if (isPage(d)) { d.open = false; d.dispatchEvent(new Event('toggle')); } } // said at once: a screen that remembers its open section redraws right after this
 /** A screen drew itself again: keep the page the person was on open, at the same place. */
 export function keepOpen(root, draw) {
   const was = [...(root?.querySelectorAll?.('details[open][id]') || [])].filter(isPage).map(d => d.id), got = draw();

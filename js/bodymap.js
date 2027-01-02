@@ -27,12 +27,24 @@ const r2 = x => (x == null ? null : Math.round(x * 100) / 100);
 const rd = x => (x == null ? null : Math.round(x));
 const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
 
+// Readings no body can give (1 Jan 2027). A tracker that is losing the person can draw them upside down, shoulders below hips, with the legs
+// still standing: seen in saved joint points of one person alone. Such a reading counts as not measured. It is never moved to a likelier number.
+export const REAL = Object.freeze({
+  hingeMin: 30,        // [J] trunk to thigh, degrees, knees nearly straight and back flat. No published limit found. For the physio to check.
+  foldDeg: 60, foldMs: 200, // [J] a slow hinge never folds or opens this far this fast; the tracker's jumps do
+  seenMs: 500,         // [J] a bend counts only if standing was seen this shortly before it
+  leanOnly: 120,       // [J] shallower than this is a lean, not the hinge that was asked for, once another bend has been thrown out
+  kneeMin: 11,         // 180 - (157 + 2 x 6): mean and SD of the deepest squats, Hemmerich et al. 2006, doi:10.1002/jor.20114 (n = 30); using 2 SD as the limit is [J]
+});
+/** The hinge this person showed, or null: also for a number saved before these checks. */
+export const hingeOf = b => (b?.hingeMin >= REAL.hingeMin ? b.hingeMin : null);
+
 // Each step's name in plain words, for "measured" / "not measured this time" (a map stopped part-way keeps what it
 // measured: QK, 2026-12-10, "body mapping stopped midway and never completed").
 export const BM_PARTS = { stand: 'proportions and posture', toes: 'calf raise', squat: 'squat depth and ankles', reach: 'overhead reach', hinge: 'hamstrings (hinge)', front: 'knee tracking and arms out (facing the camera)' };
 /** Which parts a result measured, and which it didn't. */
 export function bmParts(b) {
-  const has = { stand: b?.femurTorso != null, toes: b?.calfLift != null, squat: b?.kneeMin != null, reach: b?.shoulderFlex != null, hinge: b?.hingeMin != null, front: b?.kneeRatioStand != null || b?.shoulderAbd != null };
+  const has = { stand: b?.femurTorso != null, toes: b?.calfLift != null, squat: b?.kneeMin != null, reach: b?.shoulderFlex != null, hinge: hingeOf(b) != null, front: b?.kneeRatioStand != null || b?.shoulderAbd != null };
   const keys = Object.keys(BM_PARTS);
   return { done: keys.filter(k => has[k]), missing: keys.filter(k => !has[k]) };
 }
@@ -42,7 +54,7 @@ export function bmParts(b) {
  */
 export function mergeBodyMap(b, prev) {
   if (!b?.ok || !prev?.ok) return b;
-  const out = { ...b }, kept = [];
+  const out = { ...b }, kept = []; prev = { ...prev, hingeMin: hingeOf(prev) };
   const groups = { toes: ['calfLift'], reach: ['shoulderFlex'], hinge: ['hingeMin'], front: ['kneeRatioStand', 'kneeRatioBottom', 'shoulderAbd'] };
   for (const [part, keys] of Object.entries(groups)) if (keys.every(k => out[k] == null) && keys.some(k => prev[k] != null)) { keys.forEach(k => { if (prev[k] != null) out[k] = prev[k]; }); kept.push(part); }
   if (kept.length) out.kept = kept;
@@ -138,7 +150,10 @@ export function analyseBodyMap(frames) {
 
   // 3. Squats: each rep's deepest frame (knee below 140° between standing phases).
   const bottoms = []; let cur = null;
+  // On the feet, the knees are above the ankles and the shoulders above the hips. A picture that says otherwise is the tracker's, not the body's.
+  const real = x => x.knee >= REAL.kneeMin && x.s.kn.y < x.s.an.y && x.s.sh.y < x.s.hip.y;
   F.forEach(x => {
+    if (x.knee < 140 && !real(x)) return;
     if (x.knee < 140) { if (!cur || x.knee < cur.knee) cur = x; }
     else if (x.knee > 155 && cur) { bottoms.push(cur); cur = null; }
   });
@@ -167,8 +182,18 @@ export function analyseBodyMap(frames) {
   const inSquat = new Set(); let run = [];
   const closeRun = () => { if (run.some(x => x.knee < 140)) run.forEach(x => inSquat.add(x)); run = []; };
   F.forEach(x => { if (x.knee < 165) run.push(x); else closeRun(); }); closeRun();
-  const hinge = F.filter(x => !inSquat.has(x) && x.knee > 145 && x.hip < 150);
-  if (hinge.length >= 5) out.hingeMin = rd(pct(hinge.map(x => x.hip), 0.05));
+  // One bend = every picture from leaving standing until standing again. One impossible picture spoils its bend, not the others.
+  const bends = []; let bend = null, tall = null;
+  F.forEach((x, i) => {
+    const up = x.hip >= 150;
+    if (!up && !bend) bends.push(bend = { all: [], ok: !!tall && x.f.t - tall.f.t <= REAL.seenMs });
+    if (bend) for (let j = i - 1; j >= 0 && x.f.t - F[j].f.t <= REAL.foldMs; j--) if (Math.abs(x.hip - F[j].hip) > REAL.foldDeg) bend.ok = false; // on the way down and on the way up
+    if (up) { tall = x; bend = null; return; }
+    bend.all.push(x); if (x.hip < REAL.hingeMin) bend.ok = false;
+  });
+  const hinge = bends.filter(q => q.ok).flatMap(q => q.all).filter(x => !inSquat.has(x) && x.knee > 145);
+  const fold = hinge.length >= 5 ? rd(pct(hinge.map(x => x.hip), 0.05)) : null;
+  if (fold != null && (fold <= REAL.leanOnly || bends.every(q => q.ok))) out.hingeMin = fold;
 
   // 6–8. Facing the camera: knee width standing / at the bottom, and arms out to the side.
   if (front.length >= 20) {
@@ -228,7 +253,7 @@ export function personalFor(pattern, b) {
       P.luDepth = Math.max(105, b.kneeMin + 5); P.downT = Math.max(115, P.luDepth + 10); P.upT = kneeTop(155);
       break;
     case 'rdl':
-      if (b.hingeMin != null) { P.hingeDepth = b.hingeMin + 20; P.downT = Math.max(120, b.hingeMin + 30); }
+      if (hingeOf(b) != null) { P.hingeDepth = b.hingeMin + 20; P.downT = Math.max(120, b.hingeMin + 30); }
       P.upT = hipTop(165); P.lockHip = hipLock(168);
       break;
     // Cleans and snatches: full extension judged against how far their hips actually open (the start line stays the
@@ -253,7 +278,7 @@ export function personalFor(pattern, b) {
       if (Number.isFinite(b.shoulderAbd)) P.rehabAbdRange = b.shoulderAbd;
       break;
     case 'calf': if (b.calfLift) P.calfLift = r2(Math.min(0.35, b.calfLift * 0.8)); break;
-    case 'legRaise': if (b.hingeMin != null) P.legRaise = Math.max(115, b.hingeMin + 10); break;
+    case 'legRaise': if (hingeOf(b) != null) P.legRaise = Math.max(115, b.hingeMin + 10); break;
     case 'kneeExt': P.upT = kneeTop(160); P.lockKnee = kneeLock(165); break;
     case 'kneeFlex': P.upT = lockFrom(b.kneeStraight, 150, 20); P.reachKnee = lockFrom(b.kneeStraight, 150, 20); break;
     case 'plank': P.line = line(162); break;
@@ -317,7 +342,7 @@ export function explainBodyMap(b) {
   else if (b.shinAtDepth != null) out.push({ title: 'Ankles move well', detail: `Your shins tilt forward to ${b.shinAtDepth}° with your heels down. That's good ankle mobility for squatting.` });
   // Trunk-to-thigh angle in a soft-knee hinge. A straight-leg raise under 80° (trunk-thigh > 100°
   // with straight legs) marks reduced hamstring length (NSCA PTQ 7.1); soft knees add ~15°, so > 85° here.
-  if (b.hingeMin != null) out.push(b.hingeMin > 85
+  if (hingeOf(b) != null) out.push(b.hingeMin > 85
     ? { title: 'Tight hamstrings', detail: `In a hinge your trunk only folds to ${b.hingeMin}° from your thighs, which points to short hamstrings. The app sets your Romanian deadlift depth to your range (folding to ${b.hingeMin + 20}° or deeper) and won't ask you to go lower than your back can stay flat. Hamstring stretches and slow RDLs will raise it.`, fix: true }
     : { title: 'Hamstrings', detail: `You hinge to ${b.hingeMin}° with soft knees: good hamstring length. QK expects you to fold to ${b.hingeMin + 20}° or deeper on Romanian deadlifts.` });
   if (b.shoulderFlex != null) out.push(b.shoulderFlex < 160

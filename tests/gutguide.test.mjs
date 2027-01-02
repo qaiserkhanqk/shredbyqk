@@ -67,7 +67,9 @@ const full = { gutGuide: { ticks: GG.PLANTS.slice(0, 30).map(p => ({ kind: 'plan
 check('thirty plants: a well-done line, no more nudging', GG.nextIdea(full, GG.week(full, { now: THU, tz })).why === 'done');
 
 // ---- Build a plate
-let p = GG.plate(['naan', 'chicken', 'spinach', 'dahi']);
+// 1 Jan 2027 (QK's allergy question): not answered no longer reads as "no allergies", so this member has answered None.
+const NONE = { food: { allergyState: 'none', allergyAt: 1 } };
+let p = GG.plate(['naan', 'chicken', 'spinach', 'dahi'], NONE);
 check('plate covers protein, veg and fermented', JSON.stringify(p.covered) === '["pulse","veg","ferment"]', p.covered);
 check('naan gets a swap to chakki atta roti', p.swaps.length === 1 && p.swaps[0].from === 'naan' && p.swaps[0].to === 'atta');
 check('the line suggests what is missing', /whole grain or fruit/.test(p.line), p.line);

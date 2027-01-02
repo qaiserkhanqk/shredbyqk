@@ -43,7 +43,8 @@ export function newBests(sessions, set) {
 }
 function rawBests(sessions, set) {
   const before = (sessions || []).filter(s => s.ex === set.ex && counts(s) && s.at < set.at);
-  if (!before.length) return [];
+  // 1 Jan 2027: the whole first workout with a lift sets the mark; set 2 beating set 1 a minute later is not a best.
+  if (!before.some(s => new Date(s.at).toDateString() !== new Date(set.at).toDateString())) return [];
   const out = [];
   if (set.kg > 0) {
     const maxKg = Math.max(0, ...before.map(s => s.kg || 0));

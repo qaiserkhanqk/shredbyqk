@@ -82,6 +82,8 @@ for (const [k, m] of Object.entries(MEMBERSHIPS)) {
 // "Just listen", overwhelmed and knee, the same across memberships and with no suggestion or sale.
 for (const [k, m] of Object.entries(MEMBERSHIPS)) {
   void history(m);
+  // 2 Jan 2027: "I just want to say it" is heard as possibly heavier. Just listen stays kind: no questions or suggestions, and the only offers are listening and a person.
+  { const q = T.respond('listen', 'This week has been a lot and I just want to say it.'); check(`${k}: "I just want to say it" gets the gentler reply: no questions or suggestions, listening and a person`, q.safety === 'overwhelmed' && !q.questions.length && !q.suggestions.length && q.offers.join() === 'listen,person', q); }
   const l = T.respond('listen', 'I had a hard week'), o = T.respond('person', "I'm overwhelmed"), kn = T.respond('decide', 'My knee hurts');
   check(`${k}: Just listen has no suggestions; overwhelmed → listening and a person; knee → safety`, !l.suggestions.length && !l.questions.length && o.offers.join() === 'listen,person' && kn.safety === 'pain');
 }

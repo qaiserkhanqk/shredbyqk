@@ -215,6 +215,38 @@ pregnancy, breastfeeding and a recent birth.
   `js/cycle/doctorchecks.js` (ACOG CO 651). No plan changes.
 - **A limit from her doctor or midwife** never lifts by itself; after the pregnancy or recovery she is asked if it still holds.
 
+## 11. The top of the page: three numbers, four phases, her numbers by phase (1 January 2027)
+
+QK approved this order. Nothing here changes training or food by itself.
+
+- **Three numbers** (`js/cycle/numbers.js`): period, cycle with its range, variation, over the last 6 months. Limits are the
+  doctor checks' own (FIGO 2018, doi:10.1002/ijgo.12666): up to 8 days, 24 to 38 days, up to 9 days apart. A mark never
+  says "usual" when the doctor card names the same thing. 2 finished cycles before a cycle length shows [J]; 3 for
+  variation. Not shown with hormonal contraception, in pregnancy or after a birth. In perimenopause: the numbers, no mark.
+- **Four phases** (`phasesHTML`): the same estimate as the fertile days (section 7), so hidden wherever that is hidden. It
+  is always called an estimate. On a day that is only possibly fertile it says so, never "before" or "after". No hormone
+  curve is drawn.
+- **Her numbers by phase** (`js/cycle/byphase.js`): sleep, resting heart rate, heart-rate variation, and logged energy.
+  Finished cycles only, counted back from the real next period. The nights are read from Apple Health data already on the
+  phone while the page is drawn; none are copied into Cycle and nothing about her cycle goes back.
+  - 3 cycles with 2 or more nights in every phase [J]. Nights marked unwell, travel, alcohol, late or hot/cold are left out.
+  - Two large studies of groups of women found such a pattern: resting heart rate lowest about day 5 and highest about
+    day 26 (11,590 women, doi:10.1038/s41746-024-01394-0); about 3 bpm and 6 ms between phases, sleep only 7 minutes
+    (7,279 naturally cycling women, doi:10.1177/17455057261503611). Both were run by companies that sell the watches.
+  - "This is usual for you at this time" needs all of: after ovulation by the estimate; 2 bpm higher or 5% lower variation
+    [J] in 3 or more cycles and 3 in 4 of them [J]; the same again in the last 3 days; neither number beyond what those days
+    have shown before; no unwell day or severe pain in the last 3 days; no doctor check open; and the app's own illness,
+    injury, pain and doctor holds all read and clear. Not knowing counts as not clear.
+- **Training guide on the strip** (`js/cycle/phase-training.js`): Low or High for each part, QK's decision of 1 January 2027
+  and not supported by the studies. Values, limits and reasons: `docs/cycle-evidence-register.md`, "Training label by phase".
+- **Left out on purpose:** any change to the training plan by phase, and sleep or stress labels by phase. 24 women, no difference in muscle or strength
+  (doi:10.1249/MSS.0000000000004031); 78 studies, a trivial effect and no general rule (doi:10.1007/s40279-020-01319-3).
+- **Pregnancy resting heart rate by week** (`js/cycle/pregnancy-heart.js`): built and OFF until a clinician signs
+  `CY-PREG-HR@1`. Trend: 67, 72 and 75.5 in the three trimesters (612 pregnancies with heart data,
+  doi:10.1016/j.xagr.2024.100388, full paper read). Half of those pregnancies had a complication, so it is not "healthy".
+  3 readings a week and 3 weeks before anything is drawn [J]. Apple Health data is kept for 120 days, so at most about
+  17 weeks can show.
+
 ## Sources for the cut-offs
 
 - "3 over 6" temperature rule and the coverline: the standard symptothermal method rule (e.g. Frank-Herrmann et al.,

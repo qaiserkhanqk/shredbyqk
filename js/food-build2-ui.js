@@ -17,6 +17,7 @@ import { dayFoodFigures } from './food-target.js';
 import { itemNutrition } from './menus.js';
 import * as N from './nutrition.js';
 import { wholeFood } from './foodtext.js';
+import { openTo } from './pages.js';
 
 let X = null, tipOpen = null, againCache = [];
 const $ = s => document.querySelector(s);
@@ -37,7 +38,7 @@ export function initBuild2(ctx) {
     if (dish) { tipOpen = null; renderTips(); return X.setSearch(dish.dataset.tipdish); }
     if (find) {
       const t = currentTips().find(x => x.key === find.dataset.tipfind); if (!t) return;
-      if (t.action === 'water') return void document.querySelector('#waterCard, #foodWater, [data-water]')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      if (t.action === 'water') { const w = document.querySelector('#waterCard, #foodWater, [data-water]'); openTo(w); return void w?.scrollIntoView({ behavior: 'smooth', block: 'center' }); } // water is behind "Water and more" (1 Jan 2027)
       if (t.action === 'ramadan') { const r = $('#ramadanDay'); if (r) { if ('open' in r) r.open = true; r.scrollIntoView({ behavior: 'smooth', block: 'center' }); } return; }
       tipOpen = tipOpen === t.key ? null : t.key; renderTips();
     }

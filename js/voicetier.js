@@ -11,6 +11,7 @@
 // neighbour ("palak paneer" + "matar pulao"). Words after "from" / "at" that aren't a known place are the place's name
 // ("French toast from Chai Khana" → French toast; no chai).
 // Pure logic (unit tested in tests/voicetier.test.mjs); the card is drawn by js/voicetier-ui.js.
+import { notFood } from './not-food.js';
 import { DISH, DISHES, search, homeCountry, CHAIN_DISHES, CHAIN_INFO } from './nutrition.js';
 import { parseMeal, readPhrase, NOT_FOOD, strictDishes, DEFAULT_DISH, SAY_DISH, dishWords } from './foodtext.js';
 import { exact, rawLev } from './fuzzy.js';
@@ -356,7 +357,7 @@ function phrases(text) {
  */
 export function tierText(text, { alts = [], noAlts = false } = {}) {
   const groups = [];
-  for (const ph of phrases(text)) {
+  for (const ph of notFood(text) ? [] : phrases(text)) { // one part may name only the food: the whole message is asked
     const g = tierPhrase(ph, { alts: noAlts ? [] : alts.filter(a => a && a !== text) });
     if (g) groups.push(g);
   }

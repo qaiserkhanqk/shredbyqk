@@ -17,6 +17,7 @@
 
 /* Each feature: id, dept, title, where (tab and screen), what, wont (safety limits), keys (phrases that mean it),
    faqs: [{ id, keys, en, roman }]. The first FAQ is the feature overview. */
+import { labelsLine, labelsLineRoman } from './cycle/phase-labels.js'; // the same table the Cycle page draws (1 Jan 2027)
 import { coldThing } from './unwell-words.js';
 export const FEATURES = [
   /* ---------------- About the app and Muhammad ---------------- */
@@ -366,7 +367,7 @@ export const FEATURES = [
 
   /* ---------------- Cycle, PMOS, hormones ---------------- */
   { id: 'cycle', dept: 'cycle', title: 'Cycle tracking, PMOS and hormone strips', where: 'Cycle tab (women who track periods, 18+); Your cycle: contraception and situation; Bloods → Hormones.',
-    what: 'Period predictions from your own past cycles with a range; encrypted on the phone. Status from what you declare (natural, hormonal contraception, pregnant, after a baby, perimenopause, PMOS, thyroid, irregular). Ovulation evidence from basal temperature, PdG and LH strips. Training doesn\'t change by phase; train by feel.',
+    what: 'Period predictions from your own past cycles with a range; encrypted on the phone. Status from what you declare (natural, hormonal contraception, pregnant, after a baby, perimenopause, PMOS, thyroid, irregular). Ovulation evidence from basal temperature, PdG and LH strips. The phase strip shows a Low or High training label as a guide; the plan doesn\'t change by phase; train by feel.',
     wont: 'Not contraception or fertility advice; never "safe days"; never works out a condition; PMOS: LH strips not used; pregnancy pauses cycle-phase info.',
     keys: ['period', 'cycle', 'pcos', 'pmos', 'ovulation', 'luteal', 'menstrual'],
     faqs: [
@@ -374,8 +375,8 @@ export const FEATURES = [
         en: 'The Cycle tab predicts your next period from your own past cycles, with a range to show the uncertainty. It\'s encrypted on your phone. Men never see period tracking; women 18 and over can switch it on. If you say no to "Use Cycle for my plan", only pregnancy, birth and breastfeeding are used, to keep you safe.',
         roman: 'Cycle tab aap ke apne pichle cycles se agla period predict karta hai, range ke saath taake andaza wazeh ho. Yeh aap ke phone par encrypted hai. Mardon ko period tracking nahi dikhti; 18+ khawateen isay on kar sakti hain. Agar aap "Use Cycle for my plan" ko no kahein to sirf pregnancy, delivery aur breastfeeding istemal hoti hain, aap ki safety ke liye.' },
       { id: 'cyc.train', keys: ['lift lighter on my period', 'train on my period', 'lighter on my period', 'workout on period', 'cycle syncing', 'train by cycle', 'luteal phase training', 'period training', 'workout on period', 'follicular', 'period mein workout'],
-        en: 'Your plan doesn\'t change by cycle phase: research on phase-based training shows small, unclear effects, and timing varies a lot between women. Train by how you feel. If cramps are strong on a period day, the day goes lighter. Any link the app shows between your cycle and training is a pattern in your own logs, not a cause.',
-        roman: 'Aap ka plan cycle phase se nahi badalta: research mein phase ke hisab se training ka asar chhota aur ghair wazeh hai, aur har aurat mein waqt mukhtalif hota hai. Jaisa mehsoos karein waisa train karein. Period ke din cramps zyada hon to din halka hota hai. App cycle aur training mein jo taluq dikhaye woh aap ke logs ka pattern hai, wajah nahi.' },
+        en: `Your plan doesn't change by cycle phase: research on phase-based training shows small, unclear effects, so train by how you feel. If cramps are strong on a period day, the day goes lighter. ${labelsLine()}`,
+        roman: `Aap ka plan cycle phase se nahi badalta: research mein phase ke hisab se training ka asar chhota aur ghair wazeh hai, is liye jaisa mehsoos karein waisa train karein. Period ke din cramps zyada hon to din halka hota hai. ${labelsLineRoman()}` },
       { id: 'cyc.pmos', keys: ['pcos', 'pmos', 'polycystic', 'pcod', 'cyst', 'pmos tracking', 'irregular because pcos', 'predictions', 'low confidence', 'confidence'],
         en: 'PCOS was renamed PMOS, and the app shows "PMOS (previously called PCOS)". If you\'ve declared it, predictions are marked low confidence and LH strips aren\'t used, because they can give several positives; the app lists the temperature and PdG results you log and does not confirm ovulation. For certainty, ask your doctor about a progesterone blood test.',
         roman: 'PCOS ka naya naam PMOS hai, aur app "PMOS (previously called PCOS)" dikhati hai. Agar PMOS declare kiya ho to predictions low confidence hoti hain aur LH strips use nahi hoti, kyun ke kai positives de sakti hain; app aap ke log kiye hue temperature aur PdG nateeje dikhati hai aur ovulation confirm nahi karti. Yaqeen ke liye doctor se progesterone blood test ka poochein.' },

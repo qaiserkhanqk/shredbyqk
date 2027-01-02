@@ -6,6 +6,7 @@ import { testOpen } from './ux-fold.js';
 import * as JT from './joints.js';
 import { OXFORD, OPTIONS as OX_OPTIONS, OXFORD_LICENCE } from './joints-proms-data.js';
 import { isAdult } from './aigate.js';
+import { boneSaid } from './health-profile.js';
 import { ambulanceLine } from './safety.js';
 import { askPermission, syncChannel, showDue, isNative } from './localnotify.js';
 
@@ -327,7 +328,9 @@ async function onClick(e) {
     if (missing.length) return msg('#jbMsg', `Answer every question (${missing.length} left).`);
     try { ui.boneOut = JT.boneCheck({ age: $('#jbAge').value, sex, menopauseAge: $('#jbMeno')?.value || 'none', heightCm: $('#jbH').value, weightKg: $('#jbW').value, ...boneAnswers }); }
     catch (err) { return msg('#jbMsg', err.message); }
-    j.bone = { at: Date.now(), result: ui.boneOut.result }; save(); renderJoints(); $('#jbOut')?.scrollIntoView?.({ block: 'center' }); return;
+    j.bone = { at: Date.now(), result: ui.boneOut.result };
+    if (boneSaid(ctx.S, boneAnswers.diagnosed === true)) ctx.toast('Saved. Your workouts take this into account.'); // told once: Training's own bone rules read it
+    save(); renderJoints(); $('#jbOut')?.scrollIntoView?.({ block: 'center' }); return;
   }
   // Knee and hip
   if (d.fnj) { ui.fn = d.fnj; return renderJoints(); }

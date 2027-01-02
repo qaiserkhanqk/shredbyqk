@@ -3,6 +3,9 @@
 // String builders only: no storage, no listeners. js/cycle/ui.js draws them inside #cycleRoot and handles the taps
 // (data-act calPrev / calNext / calToday / calDay / calGo / calEdit / tick…, gridSym, #cyGlanceMonths, #cyRestoreFile). Which month, which day
 // and which span she is looking at are view state held in ui.js variables: never stored, never sent.
+import { simple } from '../steps.js';
+import { LEVEL } from './phase-labels.js';
+import { STOP } from './phase-training.js';
 import { monthGrid, dayDetail, monthBounds, monthOf, shiftMonth, WEEKDAYS, LEGEND, BLANK_NOTE, WINDOW_NOTE } from './calendar.js';
 import { FERTILE_NOTE, fertileRanges, cycleParts, partToday } from './fertile.js';
 import { learnTopics, PARTS } from './learn.js';
@@ -12,9 +15,20 @@ import { AHEAD_NOTE } from './ahead.js';
 import { isEmptyTracker } from './restore.js';
 import { human } from './dates.js';
 import { cycleStrip } from './strip.js';
+import { threeNumbers } from './numbers.js';
+import { PHASES, USUAL_LINE } from './byphase.js';
 import { testOpen } from '../ux-fold.js';
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+/** The three numbers that lead the page (js/cycle/numbers.js). A word and a shape for each mark, never colour alone. */
+export function numbersHTML(s, today) {
+  const r = threeNumbers(s, today); if (!r) return '';
+  const days = n => `${n}<small> ${n === 1 ? 'day' : 'days'}</small>`;
+  const tile = i => `<div class="cy-num" data-num="${i.id}"${i.mark ? ` data-mark="${i.mark}"` : ''}><span class="small muted">${i.label}</span>${i.value == null ? `<b class="cy-num-v" aria-hidden="true">–</b><span class="small muted">${plural(i.more, `more ${i.of}`)}</span>`
+    : `<b class="cy-num-v">${days(i.value)}</b>${i.range ? `<span class="small muted">${i.range[0] === i.range[1] ? 'every time' : `${i.range[0]} to ${i.range[1]}`}</span>` : ''}${i.mark ? `<span class="small cy-num-mark"><i aria-hidden="true"></i>${i.mark === 'in' ? 'Usual' : 'Outside usual'}</span>` : ''}`}</div>`;
+  return `<div class="card cy-nums" id="cyNumbers" role="group" aria-label="Your cycle numbers, last 6 months">${r.items.map(tile).join('')}</div>`;
+}
 
 /** The strip in the Today block (js/cycle/strip.js). The same marks as the calendar: filled = a period she logged, dashed =
  *  the estimated window. The days between carry no colour and no word. said: the line above already gives the range. */
@@ -42,10 +56,10 @@ export function calendarHTML(s, today, { ym, pick = null, est = null, ahead = []
     <button class="ghost" type="button" data-act="tickOpen" data-stay="1">Edit period dates</button>
     ${g.seen.size ? `<div class="cy-cal-legend small muted">${[['period', 'cy-cal-period cy-cal-start'], ['spotting', 'cy-cal-spot'], ['logged', ''], ['window', 'cy-cal-win'], ['ahead', 'cy-cal-ahead'], ['likely', 'cy-cal-likely'], ['possible', 'cy-cal-possible']].filter(([k]) => g.seen.has(k)).map(([k, cls]) => (cls ? key(cls, LEGEND[k]) : `<span class="cy-cal-key"><i class="cy-cal-dot" aria-hidden="true"></i>${esc(LEGEND[k])}</span>`)).join('')}</div>` : ''}
     ${g.hasFertile ? `<p class="small" id="cyFertileNote" style="margin:0">${esc(FERTILE_NOTE)}</p>` : ''}${fertileAskHTML(fertile)}
-    ${d ? `<div class="stack cy-cal-detail" id="cyCalDay" aria-live="polite"><b>${esc(d.title)}</b>${d.lines.map(l => `<p class="small" style="margin:0">${esc(l)}</p>`).join('')}${d.canLog ? `<button class="ghost" type="button" data-act="calEdit" data-date="${d.date}">Log or change this day</button>` : ''}</div>` : '<p class="muted small" style="margin:0">Tap a day to see what you logged.</p>'}
+    ${d ? `<div class="stack cy-cal-detail" id="cyCalDay" aria-live="polite"><b>${esc(d.title)}</b>${d.lines.map(l => `<p class="small" style="margin:0">${esc(l)}</p>`).join('')}${d.canLog ? `<button class="ghost" type="button" data-act="calEdit" data-date="${d.date}">Log or change this day</button>` : ''}</div>` : '<p class="muted small cy-tip" style="margin:0">Tap a day to see what you logged.</p>'}
     <details class="cy-cal-more" id="cyCalMore"${testOpen() ? ' open' : ''}><summary class="small">Go to a date${ahead.length ? ', and further ahead' : ''}</summary><div class="cy-cal-jump"><label class="field">Pick a date<input type="date" id="cyCalDate" min="${b.min}-01" max="${monthEnd(b.max)}" value="${pick || ''}"></label><button class="ghost" type="button" data-act="calGo">Show this day</button></div>
     ${ahead.length ? `<div class="stack" id="cyAhead"><b class="small">Further ahead (rough)</b>${ahead.map(w => `<p class="small" style="margin:0">${esc(w.text)}</p>`).join('')}<p class="muted small" style="margin:0">${esc(AHEAD_NOTE)}</p></div>` : ''}</details>
-    <p class="muted small" style="margin:0">${esc(BLANK_NOTE)}${est?.rangeStart || ahead.length ? ` ${esc(WINDOW_NOTE)}` : ''}</p></div>`;
+    ${simple() && !(est?.rangeStart || ahead.length) ? '' : `<p class="muted small" style="margin:0">${[simple() ? '' : esc(BLANK_NOTE), est?.rangeStart || ahead.length ? esc(WINDOW_NOTE) : ''].filter(Boolean).join(' ')}</p>`}</div>`;
 }
 
 /** How far back the calendar turns while she is ticking: a year at least, so older periods can be added. A UI choice. */
@@ -59,7 +73,7 @@ function tickHTML(s, today, { ym, ticks, ask }) {
     <div class="cy-cal" role="group" aria-label="${esc(g.label)}">${WEEKDAYS.map(w => `<span class="cy-cal-wd" aria-hidden="true">${w}</span>`).join('')}${g.weeks.flat().map(cell).join('')}</div>
     ${ask ? `<div class="stack cy-cal-detail" id="cyTickAsk" role="alert">${ask.map(j => `<b>${esc(human(j.from))} to ${esc(human(j.to))}: one period?</b>`).join('')}<div class="btn-row"><button class="cta" type="button" data-act="tickSave" data-agreed="1">Yes, save</button><button class="ghost" type="button" data-act="tickBack">No, go back</button></div></div>`
     : '<div class="btn-row"><button class="ghost" type="button" data-act="tickCancel">Cancel</button><button class="cta" type="button" data-act="tickSave">Save</button></div>'}
-    <p class="muted small" style="margin:0">${esc(BLANK_NOTE)}</p></div>`;
+    ${simple() ? '' : `<p class="muted small" style="margin:0">${esc(BLANK_NOTE)}</p>`}</div>`;
 }
 
 /** One symptom, a row per cycle and a mark per day (glance.js symptomGrid). Three marks that differ in shape, not only in colour. */
@@ -134,11 +148,51 @@ export function fertileLineHTML(f, today) {
   const what = today > c.likely.to ? `Possibly fertile until ${human(c.possible.to)}` : today >= c.likely.from ? `Most fertile now, until ${human(c.likely.to)}` : `Most fertile ${human(c.likely.from)} to ${human(c.likely.to)}`;
   return `<p class="small" id="cyFertileLine" style="margin:0">${esc(what)}, estimated. Any day can be fertile. Not contraception.</p>`;
 }
-/** "About the menstrual cycle" (js/cycle/learn.js): the cycle as one line in four parts, then short topics behind a tap. */
-export function learnHTML(o, { fertile = null, today, bleeding = false } = {}) {
-  const p = cycleParts(fertile, o.own?.period), now = p && partToday(fertile, today, bleeding), seen = p ? Object.keys(PARTS).filter(k => p[k] > 0) : [];
-  const line = p ? `<div class="card stack" id="cyParts"><div class="cy-parts" aria-hidden="true">${seen.map(k => `<i class="${k}${k === now ? ' now' : ''}" style="flex:${p[k]}"></i>`).join('')}</div>
-    <div class="cy-cal-legend small">${seen.map(k => `<span class="cy-cal-key"><i class="cy-part ${k}" aria-hidden="true"></i>${k === now ? `<b>${esc(PARTS[k])} (today)</b>` : esc(PARTS[k])}</span>`).join('')}</div>${now === 'possible' ? '<b class="small">Today: possibly fertile</b>' : ''}<p class="muted small" style="margin:0">${esc(FERTILE_NOTE)}</p></div>` : '';
-  return line + learnTopics(o).map(t => { const body = `<ul class="issues small" style="margin:8px 0 0">${t.lines.map(l => `<li>${esc(l)}</li>`).join('')}</ul>`;
+/** Her cycle as one strip in four phases, today's part taller (QK, 1 Jan 2027). Estimated from her dates, and only when
+ *  fertile.js gives this cycle an estimate: with hormones, in pregnancy, after a birth, in perimenopause, with irregular,
+ *  few or late cycles there is no strip. Dates alone never confirm a phase, so it is always called an estimate. */
+export function phasesHTML(fertile, { period = null, today, bleeding = false, training = null } = {}) {
+  const p = cycleParts(fertile, period); if (!p) return '';
+  const now = partToday(fertile, today, bleeding), seen = Object.keys(PARTS).filter(k => p[k] > 0);
+  // 1 Jan 2027: the simple page draws the ring instead (dial.js), with the same caution; this card is then only the training guide, whose names are the ring's key.
+  if (simple()) return `<div class="card stack" id="cyParts">${trainingHTML(training, seen) || keyHTML(seen)}</div>`;
+  return `<div class="card stack" id="cyParts"><span class="eyebrow">Your cycle · Estimate</span><div class="cy-parts" aria-hidden="true">${seen.map(k => `<i class="${k}${k === now ? ' now' : ''}" style="flex:${p[k]}"></i>`).join('')}</div>
+    <div class="cy-cal-legend small">${seen.map(k => `<span class="cy-cal-key"><i class="cy-part ${k}" aria-hidden="true"></i>${k === now ? `<b>${esc(PARTS[k])} (today)</b>` : esc(PARTS[k])}</span>`).join('')}</div>${now === 'possible' ? '<b class="small">Today: possibly fertile</b>' : ''}${trainingHTML(training, seen)}<p class="muted small" style="margin:0">${esc(FERTILE_NOTE)}</p></div>`;
+}
+/** The training guide under the strip (js/cycle/phase-training.js). A guide only: nothing reads it. "You" marks her own pattern. */
+const BAR = { low: 30, usual: 60, high: 100 };
+function trainingHTML(t, seen) {
+  if (!t) return '';
+  const d = t.today, off = k => d?.part === k && !d.level, cell = k => { const v = t.levels[k]; return `<span><span class="cy-ph-bar short ${k}">${off(k) ? '' : `<i style="bottom:0;height:${BAR[v.level]}%"></i>`}</span><b class="small">${off(k) ? '–' : LEVEL[v.level]}</b>${v.own ? '<small class="muted">You</small>' : ''}</span>`; };
+  const say = d?.undo ? '<b class="small">Today is lighter.</b>' : d?.stop ? `<b class="small" id="cyTrainStop">Today: ${esc(STOP[d.stop] || STOP.health)}.</b>` : d?.part && !d.level ? '<b class="small">Today: train as planned.</b>' : '';
+  return `<div class="cy-ph" id="cyTraining" role="group" aria-label="${esc(`Training guide. ${seen.map(k => `${PARTS[k]}: ${off(k) ? 'not today' : LEVEL[t.levels[k].level]}${t.levels[k].own ? ', your own pattern' : ''}`).join('. ')}.`)}"><b class="small">Training</b><span class="small muted">guide only</span><div class="cy-ph-cells" aria-hidden="true">${seen.map(cell).join('')}</div><div class="cy-ph-cells cy-ph-names small" aria-hidden="true">${seen.map(k => `<span><i class="cy-part ${k}"></i>${SHORT[k]}</span>`).join('')}</div></div>${say}${d?.undo ? '<button class="ghost" type="button" data-energy="undo">Undo</button>' : d?.offer ? '<button class="ghost" type="button" data-energy="lighter">Make today lighter</button>' : ''}`;
+}
+const keyHTML = seen => `<div class="cy-ph-cells cy-ph-names small">${seen.map(k => `<span><i class="cy-part ${k}"></i>${SHORT[k]}</span>`).join('')}</div>`;
+const SHORT = { period: 'Period', before: 'Before', fertile: 'Fertile', after: 'After' }; // the strip above spells them out
+const FULL_BAR = { sleep: 60, rhr: 6, hrv: 20 }; // a UI choice: the difference from her usual that fills half a bar (minutes, bpm, ms)
+/** Her own numbers by phase (js/cycle/byphase.js). The line in a bar is her usual; energy bars start at nothing. usual: usualNow(). */
+export function byPhaseHTML(r, usual) {
+  if (!r) return '';
+  const head = '<span class="eyebrow">Your numbers by phase · Estimate</span>';
+  if (r.status !== 'shown') return `<div class="card stack" id="cyByPhase">${head}<p class="muted small" style="margin:0">Shows after ${r.needs} cycles with enough nights.</p></div>`;
+  const hm = v => `${Math.floor(v / 60)}h ${String(v % 60).padStart(2, '0')}`, show = (m, v) => (m.id === 'sleep' ? hm(v) : m.id === 'energy' ? `${v}%` : String(v)), sign = v => (v > 0 ? `+${v}` : v < 0 ? `−${-v}` : '0');
+  const bar = (m, p) => { if (p.diff == null) return `<i style="bottom:0;height:${p.value}%"></i>`; const h = Math.min(50, Math.abs(p.diff) / FULL_BAR[m.id] * 50); return `<u></u><i style="${p.diff >= 0 ? 'bottom' : 'top'}:50%;height:${h}%"></i>`; };
+  const row = m => `<div class="cy-ph" role="group" aria-label="${esc(`${m.label}. ${m.usual == null ? '' : `Your usual ${show(m, m.usual)} ${m.id === 'sleep' ? '' : m.unit}. `}${PHASES.map(k => `${PARTS[k]} ${show(m, m.phases[k].value)}`).join(', ')}.`)}"><b class="small">${esc(m.label)}</b><span class="small muted">${m.usual == null ? 'share of days' : `usual ${show(m, m.usual)}${m.id === 'sleep' ? '' : ` ${m.unit}`}`}</span>
+    <div class="cy-ph-cells" aria-hidden="true">${PHASES.map(k => `<span><span class="cy-ph-bar ${k}">${bar(m, m.phases[k])}</span><b class="small">${show(m, m.phases[k].value)}</b>${m.phases[k].diff == null ? '' : `<small class="muted">${sign(m.phases[k].diff)}</small>`}</span>`).join('')}</div></div>`;
+  return `<div class="card stack" id="cyByPhase">${head}${usual ? `<b class="small" id="cyUsualNow">${USUAL_LINE}</b>` : ''}${r.metrics.map(row).join('')}
+    <div class="cy-ph-cells cy-ph-names small" aria-hidden="true">${PHASES.map(k => `<span><i class="cy-part ${k}"></i>${SHORT[k]}</span>`).join('')}</div></div>`;
+}
+/** Resting heart rate by week of pregnancy (js/cycle/pregnancy-heart.js). Off until signed: heartWeeks() gives null and nothing is drawn. */
+export function pregnancyHeartHTML(r) {
+  if (!r) return '';
+  const all = [...r.weeks.map(w => w.value), ...r.trend.map(t => t.value)], lo = Math.min(...all) - 4, hi = Math.max(...all) + 4, x = w => (w / 42 * 300).toFixed(1), y = v => (100 - (v - lo) / (hi - lo) * 100).toFixed(1), last = r.weeks.at(-1);
+  const steps = r.trend.map((t, i) => `M${x(t.from)} ${y(t.value)}H${x(r.trend[i + 1]?.from ?? 42)}`).join('');
+  return `<div class="card stack" id="cyPregHeart"><span class="eyebrow">Resting heart rate by week</span><b>${last.value} bpm <span class="small muted">week ${last.week}</span></b>
+    <svg viewBox="0 0 300 100" style="width:100%;height:auto;overflow:visible" role="img" aria-label="${esc(`Your resting heart rate: ${r.weeks.map(w => `week ${w.week}, ${w.value}`).join('; ')}.`)}"><path d="${steps}" fill="none" stroke="var(--line-strong)" stroke-width="3" stroke-dasharray="5 4"/><polyline points="${r.weeks.map(w => `${x(w.week)},${y(w.value)}`).join(' ')}" fill="none" stroke="var(--z2)" stroke-width="3" stroke-linejoin="round"/></svg>
+    <p class="small muted" style="margin:0">Solid: you. Dashed: the middle value in one study.</p><p class="small" style="margin:0">This cannot tell you if you or your baby are well. If you feel unwell or worried, call your maternity unit.</p></div>`;
+}
+/** "About the menstrual cycle" (js/cycle/learn.js): short topics behind a tap. */
+export function learnHTML(o) {
+  return learnTopics(o).map(t => { const body = `<ul class="issues small" style="margin:8px 0 0">${t.lines.map(l => `<li>${esc(l)}</li>`).join('')}</ul>`;
     return t.open ? `<div class="card" id="cyLearn_${t.id}"><b>${esc(t.title)}</b>${body}</div>` : `<details class="card" id="cyLearn_${t.id}"><summary><b>${esc(t.title)}</b></summary>${body}</details>`; }).join('');
 }

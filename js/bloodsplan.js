@@ -17,6 +17,7 @@
 //  6. nudge       bloods stay optional: nudgeDue() gives at most one gentle reminder a week (no cap); snooze and stop are respected.
 // Wording: patterns, never causes; never a diagnosis or a treatment; supplements are "talk to your doctor".
 // Pure (no DOM); tests/bloodsplan.test.mjs.
+import { nameFoods } from './food-names.js';
 import * as B from './bloods.js';
 import { RULES, RULE, RETEST_WEEKS, HOLD_DAYS, NUDGE, dishFits, RULES_REVIEW } from './bloods-rules.js';
 import { BLOOD_PLAN_SWITCH, isOn, leftOff, agreedMark, switchAllows } from './bloods-switch.js'; // the one on/off switch (27 Dec 2026)
@@ -214,6 +215,7 @@ export function update(S, now = Date.now(), { sw = BLOOD_PLAN_SWITCH } = {}) {
   syncRenalReview(S, now);
   const card = { id: `bp_${now}`, at: now, day: null, added: [], kept: [], removed: [], doctor: [], urgent: [] };
   retireLegacyFerritin(w);
+  for (const c of Object.values(w.changes)) if (['vitDFoods', 'b12Foods'].includes(c.action)) c.text = foodText(S, { id: c.action, text: c.text }); // an allergy told since
   for (const rule of RULES) {
     if(rule.privateReview)continue;
     const { last: e, prev } = latestFor(rule, log);
@@ -251,12 +253,12 @@ export function update(S, now = Date.now(), { sw = BLOOD_PLAN_SWITCH } = {}) {
     if (what.kind === 'doctor') card.doctor.push({ rule: rule.id, why });
     for (const a of want) {
       const key = keyOf(rule.id, a.id);
-      if (w.changes[key]) { Object.assign(w.changes[key], { why, sampleAt: e.at, band: b.band }); card.kept.push(key); continue; }
+      if (w.changes[key]) { Object.assign(w.changes[key], { text: foodText(S, a), why, sampleAt: e.at, band: b.band }); card.kept.push(key); continue; }
       if (w.undone[key] != null && w.undone[key] >= e.at) continue; // undone for this result: only a newer one brings it back
       // 18 Dec 2026 (department finding L1): a new change is PROPOSED, not applied. It waits in the one plan preview
       // (preview() below) until the person accepts, changes or declines it. "See your doctor" notes change nothing in the
       // plan, so they are information from the start.
-      w.changes[key] = { key, rule: rule.id, action: a.id, area: a.area, kind: a.kind || a.id, text: a.text, why, band: b.band, side: b.side,
+      w.changes[key] = { key, rule: rule.id, action: a.id, area: a.area, kind: a.kind || a.id, text: foodText(S, a), why, band: b.band, side: b.side,
         sampleAt: e.at, since: now, ...(a.perWeek ? { perWeek: a.perWeek } : {}), startIndex: 0, ...(a.area === 'nudge' ? {} : { pending: true }) };
       card.added.push(key);
     }
@@ -422,6 +424,11 @@ export function decide(S, how, keys = null, edits = {}, now = Date.now()) {
 export function closeCard(S, id) { const c = ensure(S).cards.find(x => x.id === id); if (c) c.done = true; return !!c; }
 /** The newest card still to show, or null. */
 export const openCard = w => [...(w?.cards || [])].reverse().find(c => !c.done) || null;
+/** The two food sentences that name common allergens, with only the foods this member may have (1 Jan 2027). Words only. */
+function foodText(S, a) {
+  const l = a.id === 'vitDFoods' ? nameFoods(S, [['oily fish', 'fish'], ['eggs', 'egg'], ['milk with added vitamin D', 'dairy']], 'and') : a.id === 'b12Foods' ? nameFoods(S, [['eggs', 'egg'], ['dahi', 'dairy'], ['milk', 'dairy'], ['fish', 'fish'], ['meat', 'meat']], 'and') : null;
+  return l == null ? a.text : a.id === 'vitDFoods' ? (l ? `Foods with some vitamin D: ${l}` : 'Foods with added vitamin D that suit you') : l ? `Foods with B12: ${l}` : 'Foods with added B12 that suit you';
+}
 /** Active changes: accepted by the person (proposals still in the preview and coach removals excluded). */
 export const active = w => Object.values(w?.changes || {}).filter(c => !c.coachRemoved && !c.pending);
 /**

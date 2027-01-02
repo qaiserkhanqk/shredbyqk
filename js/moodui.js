@@ -1,6 +1,8 @@
 // Mood check-in on screen: the card on Mind (faces, energy, a one-line note), the 7/30-day chart, the patterns card
 // (14+ days) and Muhammad's care card after three lowest days in a row; on Home, the evening prompt or the care card.
 // Logic in js/mood.js. Crisis numbers come from js/safety.js, never typed here.
+import { renderHub } from './mind-hub.js';
+import { simple } from './steps.js'; // the simple layout members see (1 Jan 2027)
 import { maternalNow } from './lifestage.js';
 import { checkinLine } from './cycle-care.js'; // what she taps under "Anything else today?" gets one line back (23 Dec 2026)
 import * as MD from './mood.js';
@@ -84,7 +86,7 @@ export function nextStepFor(mood, S = null) {
 }
 function nextStepHTML(mood) {
   const n = nextStepFor(mood, ctx?.S); if (!n) return '';
-  return `<div class="mood-next" id="moodNext"><span class="small">${esc(n.line)}</span><button type="button" class="ghost" id="moodNextBtn" ${n.attr}>${esc(n.cta)}</button>${n.tool !== 'gratitude' ? `<button type="button" class="linkbtn small" data-mood="decline:${n.tool}" id="moodNextOff">Don't suggest this</button>` : ''}</div>`;
+  return `<div class="mood-next" id="moodNext">${simple() ? '' : `<span class="small">${esc(n.line)}</span>`}<button type="button" class="ghost" id="moodNextBtn" ${n.attr}>${esc(n.cta)}</button>${n.tool !== 'gratitude' ? `<button type="button" class="linkbtn small" data-mood="decline:${n.tool}" id="moodNextOff">Don't suggest this</button>` : ''}</div>`;
 }
 
 /** Muhammad's card after three lowest days in a row, or (23 Dec 2026) a sustained stretch of Low or Very low days
@@ -131,11 +133,12 @@ export function renderMood() {
   const S = ctx.S, now = Date.now(), cur = MD.todayEntry(S.moodLog, now), st = MD.careDue(S, now), pt = MD.patterns(S, now);
   const logged = (S.moodLog || []).length, c = chart(S.moodLog, range, now);
   // 1 Jan 2027 (QK: scores at the start of every screen). While the care card is due, support leads and the chart waits below the check-in.
+  const easy = simple(), moreOpen = !!$('#moodMore')?.open;
   const charts = !logged ? '' : `<div class="card stack" id="moodChartCard">
       <div class="card-head"><b>Your mood</b><div class="seg" role="group" aria-label="Chart range"><button type="button" class="${range === 7 ? 'on' : ''}" data-mood="range:7" aria-pressed="${range === 7}">7 days</button><button type="button" class="${range === 30 ? 'on' : ''}" data-mood="range:30" aria-pressed="${range === 30}">30 days</button></div></div>
       ${c.svg}
-      <p class="small muted" style="margin:0" id="moodAvg">${c.a.n ? `${c.a.n} of ${range} days logged · average ${c.a.avg} out of 5` : `Nothing logged in the last ${range} days yet.`}</p>
-      ${!pt ? `<p class="muted small" style="margin:0">Patterns show here after ${MD.MOOD.patternDays} days of check-ins (${logged} so far).</p>` : ''}
+      <p class="small muted" style="margin:0" id="moodAvg"${easy && c.a.n ? ' hidden' : ''}>${c.a.n ? `${c.a.n} of ${range} days logged · average ${c.a.avg} out of 5` : `Nothing logged in the last ${range} days yet.`}</p>
+      ${!pt && !easy ? `<p class="muted small" style="margin:0">Patterns show here after ${MD.MOOD.patternDays} days of check-ins (${logged} so far).</p>` : ''}
     </div>` + `${pt ? `<div class="card stack" id="moodPatterns">
       <div class="card-head"><b>Patterns</b><span class="muted small">from ${pt.days} days you logged</span></div>
       ${pt.items.length ? pt.items.map(i => `<p class="small" style="margin:0" data-pattern="${i.id}">${esc(i.line)}</p>`).join('') : '<p class="small muted" style="margin:0">Not enough days on each side to compare yet. Keep logging training and your morning sleep.</p>'}
@@ -144,16 +147,17 @@ export function renderMood() {
   const top = $('#moodTop'); if (top) top.innerHTML = st ? '' : charts;
   el.innerHTML = `${st ? careCard(st) : ''}
     <div class="card stack mood-card" id="moodCard">
-      <div class="card-head"><b>How are you feeling?</b><span class="muted small">${cur ? 'Saved · change it until midnight' : skippedToday(S, now) ? 'Skipped today · you can still answer' : 'Optional · one tap'}</span></div>
+      <div class="card-head"><b>How are you feeling?</b><span class="muted small">${cur ? easy ? 'Saved' : 'Saved · change it until midnight' : skippedToday(S, now) ? easy ? 'Skipped' : 'Skipped today · you can still answer' : easy ? '' : 'Optional · one tap'}</span></div>
       ${faces(cur, 'mind')}
       ${!cur ? `<div class="btn-row mood-optout">${skippedToday(S, now) ? '' : '<button type="button" class="linkbtn" data-mood="skip" id="moodSkip">Skip</button>'}<button type="button" class="ghost" data-go="help" id="moodNeedSupport">Help now</button></div>` : ''}
       ${cur ? `<div class="mood-energy" role="group" aria-label="Energy (optional)"><span class="muted small">Energy</span>${MD.ENERGY.map(x => `<button type="button" class="mood-chip${cur.energy === x.v ? ' on' : ''}" data-mood="energy:${x.v}" aria-pressed="${cur.energy === x.v}">${esc(x.word)}</button>`).join('')}</div>
-      <div class="mood-note-row"><input type="text" class="mood-note" id="moodNote" maxlength="${MD.MOOD.noteMax}" placeholder="One line about today (optional)" aria-label="Note about today (optional)" value="${esc(cur.note || '')}"><button type="button" class="ghost" data-mood="note">Save</button></div>
-      <p class="muted small" style="margin:0">Your note stays on this phone.</p>${BC.extrasHTML(cur, ctx.extras?.() || {})}${(l => (l ? `<p class="muted small" style="margin:0" id="moodCareLine">${esc(l)}</p>` : ''))(checkinLine(cur.x, { female: S.profile?.sex === 'female', paused: maternalNow(S) }))}` : ''}
+      ${easy ? `<details class="mood-more" id="moodMore"${moreOpen ? ' open' : ''}><summary>Add more</summary>` : ''}<div class="mood-note-row"><input type="text" class="mood-note" id="moodNote" maxlength="${MD.MOOD.noteMax}" placeholder="One line about today (optional)" aria-label="Note about today (optional)" value="${esc(cur.note || '')}"><button type="button" class="ghost" data-mood="note">Save</button></div>
+      <p class="muted small" style="margin:0">Your note stays on this phone.</p>${BC.extrasHTML(cur, ctx.extras?.() || {})}${easy ? '</details>' : ''}${(l => (l ? `<p class="muted small" style="margin:0" id="moodCareLine">${esc(l)}</p>` : ''))(checkinLine(cur.x, { female: S.profile?.sex === 'female', paused: maternalNow(S) }))}` : ''}
       ${cur && !st && !flagNow() ? nextStepHTML(cur.mood) : ''}
     </div>
     ${noteSupportHTML(flagNow())}
-    ${!logged ? '<p class="muted small" style="margin:0 4px" id="moodChartEmpty">Your mood chart and patterns start after your first check-in.</p>' : ''}${st || !top ? charts : ''}`;
+    ${!logged && !easy ? '<p class="muted small" style="margin:0 4px" id="moodChartEmpty">Your mood chart and patterns start after your first check-in.</p>' : ''}${st || !top ? charts : ''}`;
+  renderHub(S);
 }
 
 /** Home: Muhammad's care card when due; otherwise, in the evening, the one-tap check-in if today isn't logged. */

@@ -14,6 +14,7 @@
 // is claimed.
 // Reads the Cycle helper's hook when that module is present (js/cycle-care.js foodHook); without it, the mood
 // check-in's own chips (S.moodLog[].x) still work. Pure: the hook result is passed in.
+import { nameFoods } from './food-names.js';
 import { refAllowed } from './dietplan.js';
 import { DISH } from './nutrition.js';
 
@@ -55,7 +56,7 @@ export function card(S = {}, o = {}) {
   const lines = [];
   if (main) lines.push(TEXT[main].plain);
   if (o.safe) lines.push(SAFE_LINE);
-  else if (main) lines.push(TEXT[main].tip);
+  else if (main) lines.push(main === 'lowEnergy' ? TEXT[main].tip.replace(/: .*$/, `: ${nameFoods(S, [['roti', 'gluten'], ['rice'], ['fruit'], ['dahi', 'dairy']])}.`) : TEXT[main].tip);
   if (!o.safe && main !== 'heavy' && (k.has('heavy') || k.has('bleeding'))) lines.push('While you are bleeding, iron-rich food is a good choice: qeema, cholay, daal or palak, with lemon or fruit.');
   const pool = o.safe ? [] : [...(k.has('heavy') || k.has('bleeding') ? IRON : []), ...(main === 'pain' || main === 'lowEnergy' || main === 'cravings' ? COMFORT : [])];
   const ok = [...new Set(pool)].filter(id => DISH[id] && refAllowed({ t: 'dish', id }, o.rules || {}));

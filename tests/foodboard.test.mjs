@@ -101,6 +101,12 @@ check('squares: no weigh-ins under 18', !B.habits(S({ age: 16 }), now).some(r =>
 check('all ranges, and All only with over a year of weight', B.rangesFor(S(), 'weight', now).map(r => r.label).join() === '1W,1M,3M,6M,1Y' && B.rangesFor(S({}, { weights: [{ at: now - 500 * D, kg: 90 }] }), 'weight', now).length === 6);
 check('dates in words', /–/.test(B.dateRange({ from: now + 90 * D, to: now + 200 * D }, now)));
 { const e = { profile: {}, food: {} }; check('an empty member breaks nothing', view(e).lock.id === 'details' && !B.weekGrid(e, { now }).any && B.habits(e, now).every(r => r.count === 0) && B.topFoods(e, 'kcal', '1m', { now }).length === 0 && B.series(e, 'kcal', '1m', { now }).days === 0); }
+// 1 Jan 2027: the burn graph said "Nothing to show yet" until several check-ins were kept. Past weeks are worked out from the same records.
+{ const s0 = S({}, { log: [] }), at = t => (t < now - 40 * 864e5 ? null : 2800 + Math.round((now - t) / 864e5)), x = B.series(s0, 'burn', '3m', { now, burn: 2800, burnAt: at });
+  check('burn: one point a week, as far back as it can be worked out', x.pts.length === 6 && x.pts.at(-1).v === 2800 && x.pts.at(-1).at === now, JSON.stringify(x.pts.map(p => p.v)));
+  check('burn: a shorter range shows its own weeks', B.series(s0, 'burn', '1m', { now, burn: 2800, burnAt: at }).pts.length === 5);
+  check('burn: unknown now, nothing is drawn', B.series(s0, 'burn', '3m', { now, burn: null, burnAt: at }).pts.length === 0);
+  check('burn: kept check-ins are used where there are enough', B.series(S({}, { log: [], adapt: { history: [1, 2, 3].map(w => ({ at: now - w * 7 * 864e5, tdeeEst: 2700 })) } }), 'burn', '3m', { now, burn: 2800, burnAt: at }).pts.filter(p => p.v === 2700).length === 3); }
 { const log = []; for (let d = 0; d < 365; d++) log.push(meal(d, 9, 900), meal(d, 20, 1100)); const s = S({}, { log }), a = performance.now(); B.weekGrid(s, { now }); B.habits(s, now); B.series(s, 'fibre', '1m', { now }); B.series(s, 'kcal', '1y', { now }); const ms = performance.now() - a; check('a year of food draws quickly', ms < 400, Math.round(ms)); console.log(`     ${Math.round(ms)} ms`); }
 // 29 Dec 2026: the goal page said "-0.1 kg a week" while the check-in measured the same person against 0.44, and offered less food.
 { const A = await import('../js/adapt.js'), wk = 7 * D, bad = [], base = S({ goalKg: 84, goalKgFor: 'lose' });

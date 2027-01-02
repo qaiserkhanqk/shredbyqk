@@ -290,6 +290,9 @@ const check = (name, ok, detail = '') => { console.log(`${ok ? 'ok  ' : 'FAIL'} 
   check('History line shows on Training once something is logged', await vis('#histLine') && /muscles this week/.test(await text('#histLine')), await text('#histLine'));
   await tap('#histLine');
   check('…opens sets per muscle (all groups) and a month calendar', (await p.$$('#rsheetBody .mb-row')).length === 11 && (await p.$$('#rsheetBody .cal-d')).length >= 28);
+  // 2 Jan 2027: the calendar opens on this month, and in the first days of a month every trained day in this test is still in the
+  // last one (the file stopped here on 1 January). Then it is opened one month back, as a member would; the checks are unchanged.
+  if (await p.evaluate(() => { const m = t => { const d = new Date(t); return d.getFullYear() * 12 + d.getMonth(); }; return !window.__shred.S.sessions.some(x => !x.demo && m(x.at) === m(Date.now())); })) await tap('#rsheetBody [data-histm="-1"]');
   check('…trained days carry a dot', (await p.$$('#rsheetBody .cal-d.on')).length >= 1);
   await shot('history-week');
   await tap('#rsheetBody .cal-d.on');

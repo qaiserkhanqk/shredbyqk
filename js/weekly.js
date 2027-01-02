@@ -7,6 +7,7 @@
 //
 // Inputs come from what the app already has: the food log, water taps, weigh-ins, training sessions,
 // the training plan, the profile (targets) and whether the person is in rehab.
+import { may, nameFoods } from './food-names.js';
 import { targets, dietGoal, effectiveGoal, ingredientsOf, GROUP_OF, MILK_EQ, DISH, estimate } from './nutrition.js';
 import { avgSteps, activityFromSteps } from './activity.js';
 import { eatenEntries, classifyDay, summarize, marked } from './fooddays.js';
@@ -136,11 +137,11 @@ export function weekReport(o) {
   report.wins = W.slice(0, 3);
 
   /* ---------- Focus: what to ADD next week (top two) ---------- */
-  const F = [];
+  const F = [], eats = { food: o.food || {}, profile: p }, can = may(eats), foods = (l, j) => nameFoods(eats, l, j); // only foods this member may have (js/food-names.js)
   const female = p.sex === 'female';
   if (t && t.protein != null && A.protein != null && known(stats).length >= 3 && A.protein < t.protein * 0.8) F.push({ id: 'protein', score: o.rehab ? 10 : 9, title: 'Add a protein to each meal',
     why: `You averaged ${fmt(A.protein)} g a day; your target is ${t.protein} g. Protein is what turns training into muscle${o.rehab ? ' and what your body repairs with while you heal' : ''}.`,
-    tip: 'Easy adds: 2 eggs at breakfast, a katori of dahi with lunch, an extra piece of chicken or a seekh kebab at dinner, or chana chaat as a snack.' });
+    tip: `Easy adds: ${foods([['2 eggs at breakfast', 'egg'], ['a katori of dahi with lunch', 'dairy'], ['an extra piece of chicken at dinner', 'chicken'], ['a seekh kebab at dinner', 'meat'], ['extra daal with lunch'], ['chana chaat as a snack']])}.` });
   if (A.vegFruit < 300) F.push({ id: 'veg', score: 8, title: 'Add colour: salad or fruit with two meals',
     why: `About ${fmt(A.vegFruit)} g of veg and fruit a day. 400 g brings vitamin C, folate, potassium and fibre, which help energy, recovery and digestion.`,
     tip: 'A plate of kachumber with lunch and dinner, and a fruit (banana, apple, guava, orange) as a snack, gets you there.', nutrients: ['Vitamin C', 'Folate', 'Potassium', 'Fibre'] });
@@ -152,11 +153,11 @@ export function weekReport(o) {
     tip: A.outShare > 0.35 ? 'When eating out, pick tikka, boti or tandoori over karahi, or ask for less oil.' + (nc ? '' : ' That alone can save 150–250 kcal a meal.') : 'At home, measure the oil with a spoon instead of pouring, and skim the tarri off the top of the salan.' });
   if (t && !t.trackOnly && (goal !== 'lose' || o.rehab) && A.kcal < plan * 0.75) F.push({ id: 'kcal-low', score: o.rehab ? 9 : 7, title: 'Eat enough to recover',
     why: `${nc ? 'You ate less than your plan this week' : `You averaged ${fmt(A.kcal)} kcal against ${fmt(plan)}`}. ${o.rehab ? 'Healing tissue needs energy; this isn\'t the time to under-eat.' : 'Eating below plan can slow muscle gain and make training feel harder.'}`,
-    tip: 'Add a snack you enjoy: a banana with peanut butter, a glass of milk, a handful of nuts, or an extra roti at lunch.' });
+    tip: `Add a snack you enjoy: ${foods([can('peanut') ? ['a banana with peanut butter', 'peanut'] : ['a banana'], ['a glass of milk', 'dairy'], ['a handful of nuts', 'nuts'], can('gluten') ? ['an extra roti at lunch', 'gluten'] : ['extra rice at lunch']])}.` });
   if (steps !== null && steps < 5000 && !o.noSteps /* the activity gate sets no step challenge (twin brief 10) */) F.push({ id: 'walk', score: goal === 'lose' ? 7 : 5, title: 'A 15-minute walk after your biggest meal',
     why: `You averaged about ${fmt(steps)} steps a day. A short walk after eating lowers the blood-sugar rise from roti and rice, and adds 1,500–2,000 steps.`,
     tip: 'After lunch or dinner, walk before you sit down: round the block, the mall, or up and down the stairs.' });
-  if (A.dairy < 250) F.push({ id: 'dairy', score: 6, title: 'A katori of dahi or a glass of milk a day',
+  if (A.dairy < 250 && can('dairy')) F.push({ id: 'dairy', score: 6, title: 'A katori of dahi or a glass of milk a day',
     why: 'Dairy was light this week. It\'s the easiest source of calcium and protein, and milk is often fortified with vitamin D.',
     tip: 'Raita with lunch, lassi after training, or doodh before bed.', nutrients: ['Calcium', 'Vitamin D', 'Protein'] });
   if (female && week.legumeDays + week.meatDays < 4) F.push({ id: 'iron', score: 6, title: 'Iron-rich food a few times a week',
@@ -164,10 +165,10 @@ export function weekReport(o) {
     tip: 'Daal, chana, palak or red meat 3–4 times a week. Squeeze lemon on top (vitamin C helps absorb it), and have chai an hour away from meals, because tea blocks iron.', nutrients: ['Iron'] });
   else if (A.fibre < A.kcal / 1000 * 14 && week.legumeDays < 3) F.push({ id: 'fibre', score: 5, title: 'Daal, chana or rajma three times a week',
     why: `About ${fmt(A.fibre)} g of fibre a day; around ${fmt(A.kcal / 1000 * 14)} g keeps digestion and hunger steady.`,
-    tip: 'Swap one meat salan for daal, or add chana chaat as a snack. Choose atta roti over naan.', nutrients: ['Fibre', 'Magnesium'] });
-  if (week.fishDays === 0 && n >= 5) F.push({ id: 'fish', score: 4, title: 'Fish once this week',
+    tip: 'Swap one meat salan for daal, or add chana chaat as a snack.' + (can('gluten') ? ' Choose atta roti over naan.' : ''), nutrients: ['Fibre', 'Magnesium'] });
+  if (week.fishDays === 0 && n >= 5 && can('fish')) F.push({ id: 'fish', score: 4, title: 'Fish once this week',
     why: 'Fish brings omega-3 fats for your heart and joints, which other foods rarely do.',
-    tip: 'Fish curry, grilled fish, or Lahori fish now and then. Walnuts and flaxseed help too.', nutrients: ['Omega-3'] });
+    tip: 'Fish curry, grilled fish, or Lahori fish now and then.' + (can('walnut') ? ' Walnuts and flaxseed help too.' : ' Flaxseed helps too.'), nutrients: ['Omega-3'] });
   if (week.fried + week.sweet >= 7) F.push({ id: 'treats', score: 4, title: 'Keep the treats, swap one',
     why: `${week.fried + week.sweet} fried or sweet items this week. Enjoy them, and make one swap to keep your energy steady.`,
     tip: 'Roasted chana instead of pakoray with chai, or fruit chaat instead of mithai on one evening.' });

@@ -1,7 +1,11 @@
 // Brain screen: Brain score, today's brain step, games (Speed Flash, Memory Grid, Colour Clash, Verse Order), reflex games,
 // the reaction and attention lab, mind tools (worry time, grounding), Quran memorisation with spaced review, Sukoon,
 // and 2-minute lessons. Logic lives in js/brain.js and js/mind.js.
+import { renderHub } from './mind-hub.js';
+import { simple } from './steps.js'; // the simple layout members see (1 Jan 2027)
 import * as B from './brain.js';
+import { may } from './food-names.js';
+import { sleepRecent } from './daily-inputs.js';
 import { MIND, stamp, realGame, realGames } from './alertness.js';
 import * as M from './mind.js';
 import * as RF from './reflect.js';
@@ -169,7 +173,7 @@ export async function renderBrain() {
   // Draw straight away; the Quran list fills in when its data arrives (on a slow connection this used to hold the whole screen back).
   if (!Q && !quranAsked) { quranAsked = true; quran().then(() => renderBrain()).catch(() => {}); }
   const learning = Q ? Q.sets.map(s => ({ s, p: B.setProgress(s, b.quran) })).filter(x => x.p.started) : [];
-  const pill = k => { const v = sc.pillars[k]; return `<div class="bs-pill"><span>${B.PILLAR_NAMES[k]}</span><span class="bs-bar"><i style="width:${v ?? 0}%"></i></span><b class="num">${v ?? '–'}</b></div>`; };
+  const pill = k => { const v = sc.pillars[k]; return `<div class="bs-pill"><span>${(simple() && { drill: 'Games', learn: 'Learn' }[k]) || B.PILLAR_NAMES[k]}</span><span class="bs-bar"><i style="width:${v ?? 0}%"></i></span><b class="num">${v ?? '–'}</b></div>`; };
   const dots = prog.of ? `<div class="bs-dots" role="img" aria-label="${prog.done} of ${prog.of} sessions">${Array.from({ length: prog.of }, (_, i) => `<i class="${i < prog.done ? 'on' : ''}"></i>`).join('')}</div>` : '';
   const lastTrack = [...b.games].filter(g => g.game === 'track').sort((x, y) => y.at - x.at)[0];
   const gameBest = { lights: best.lights != null ? `Best ${b.games.filter(g => g.game === 'lights' && g.best).reduce((m, g) => Math.min(m, g.best), 9999)} ms` : 'New', batak: best.batak != null ? `Best ${best.batak} hits` : 'New', track: best.track != null ? `Level ${lastTrack.score} · best ${best.track}` : 'New', speed: lastSpeed ? `Level ${lastSpeed.level}` : 'New', grid: best.grid ? `Best ${best.grid}` : 'New', clash: best.clash != null ? `Best ${best.clash}` : 'New', order: best.order != null ? `Best ${best.order}` : 'New' };
@@ -203,24 +207,14 @@ export async function renderBrain() {
   // 1 Jan 2027 (QK: scores at the start of every screen): the score leads; it was last on the page.
   const topBox = $('#brainTop'); if (topBox) topBox.innerHTML = `
     <div class="card brain-score ${bd.id}">
-      <div class="bs-top">${ring(sc.score, bd.id)}<div><span class="eyebrow">Brain score · last 7 days</span><b class="bs-band">${esc(sc.score == null ? 'Not started' : bd.label)}</b><p class="small muted" style="margin:4px 0 0">${esc(sc.fix)}</p></div></div>
+      <div class="bs-top">${ring(sc.score, bd.id)}<div><span class="eyebrow">${simple() ? 'Last 7 days' : 'Brain score · last 7 days'}</span><b class="bs-band">${esc(sc.score == null ? 'Not started' : bd.label)}</b><p class="small muted" style="margin:4px 0 0">${esc(sc.fix)}</p></div></div>
       ${sc.score == null && Object.values(sc.pillars || {}).every(v => v == null || v === 0) ? '' : `<div class="bs-pills">${['move', 'sleep', 'calm', 'drill', 'learn'].map(pill).join('')}</div>`}
-      <p class="muted small" style="margin:0">Scores habits, not game points, and doesn't measure how well your brain works. Exercise counts most.</p>
+      <p class="muted small" style="margin:0">${simple() ? 'Scores your habits. It doesn\'t measure how well your brain works.' : 'Scores habits, not game points, and doesn\'t measure how well your brain works. Exercise counts most.'}</p>
       ${(() => { // Comparison doc fix #16: session 1 vs session 10 of the first block (display time needed; lower is quicker).
         const sp = (b.drills || []).filter(d => d.kind === 'speed' && d.ms > 0).sort((x, y) => x.at - y.at);
         return sp.length >= 10 ? `<p class="small" id="brainFirstVsTenth" style="margin:0"><b>Session 1 vs session 10:</b> you needed ${Math.round(sp[0].ms)} ms to catch the flash, then ${Math.round(sp[9].ms)} ms.${sp[9].ms < sp[0].ms ? ' Quicker.' : ''} <span class="muted">Game practice; not a test of brain health, and getting better at a game doesn't mean everyday thinking improves.</span></p>` : ''; })()}
     </div>`;
-  el.innerHTML = `
-    <div class="card stack next-brain">
-      <span class="eyebrow">${nx.kind === 'done' ? 'Done for today' : 'Today\'s practice'}</span>
-      <h2 class="display h2" style="margin:0">${esc(nx.title)}</h2>
-      <p class="muted" style="margin:0">${esc(nx.sub)}</p>
-      ${nx.dur ? `<p class="small nb-meta" style="margin:0">Takes <b>${esc(nx.dur)}</b></p>` : ''}
-      ${nx.kind === 'done' && doneLine ? `<p class="small" id="brainTodayResult" style="margin:0">${esc(doneLine)}</p>` : ''}
-      <button class="cta" type="button" data-brain="next">${esc(nx.cta)}</button>
-      ${picks && !runMain ? `<button class="ghost" type="button" data-brain="run" id="brainRun">Three short games · ${runLen.toLowerCase()}</button>` : ''}
-    </div>
-    <div class="card stack" id="brainProgramme">
+  const rest = () => `<div class="card stack" id="brainProgramme">
       <div class="card-head" style="padding:0"><b>Your programme: Speed Flash</b><span class="muted small">${prog.phase === 'block' ? 'First block' : prog.phase === 'booster' ? 'Booster' : 'Kept up'}</span></div>
       ${dots}
       <p class="small muted" style="margin:0" id="brainNextScheduled">${prog.phase === 'maintain' ? `Block done. Your next booster starts ${new Date(prog.nextAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}. Play any time for fun.` : prog.phase === 'block' ? `${prog.done} of 10 sessions · 2–3 a week, then a short booster every 3 months.` : `${prog.done} of 4 booster sessions.`}</p>
@@ -239,8 +233,24 @@ export async function renderBrain() {
       <div id="labGames" class="stack" style="margin-top:10px">${B.LAB.map(labTile).join('')}</div></details>
     ${lq.recall.length ? `<div class="card stack recall"><span class="eyebrow">Quick recall</span><p style="margin:0">Remember <b>${esc(lq.recall[0].title.toLowerCase())}</b>? Answering from memory makes it stick.</p><button class="ghost" type="button" data-brain="recall:${lq.recall[0].id}">Answer one question</button></div>` : ''}
     <details class="card fold" id="lessonFold"><summary><b>Learn your brain</b> <span class="muted small">${lq.read} of ${B.LESSONS.length} read</span></summary>
-      <div class="list" style="margin-top:10px">${B.LESSONS.map((l, i) => `<button type="button" class="row lesson-row ${b.lessons[l.id] ? 'read' : ''} ${lq.next?.id === l.id ? 'next' : ''}" data-brain="lesson:${l.id}"><span class="ln num">${b.lessons[l.id] ? '✓' : i + 1}</span><div><b>${esc(l.title)}</b></div><span class="r">${l.mins} min</span></button>`).join('')}</div></details>
-    <p class="muted small" style="margin:0 4px">None of this diagnoses or treats any condition. If you're worried about your memory or your mood, see a doctor.</p>`;
+      <div class="list" style="margin-top:10px">${B.LESSONS.map((l, i) => `<button type="button" class="row lesson-row ${b.lessons[l.id] ? 'read' : ''} ${lq.next?.id === l.id ? 'next' : ''}" data-brain="lesson:${l.id}"><span class="ln num">${b.lessons[l.id] ? '✓' : i + 1}</span><div><b>${esc(l.title)}</b></div><span class="r">${l.mins} min</span></button>`).join('')}</div></details>`; // the programme, Quran memory, games, the lab and the lessons
+  const six = simple() ? document.querySelector('[data-twin-practice]') : null; // drawn once by js/twin/twin-ui.js: a redraw keeps it
+  el.innerHTML = `
+    <div class="card stack next-brain">
+      <span class="eyebrow">${nx.kind === 'done' ? 'Done for today' : 'Today\'s practice'}</span>
+      <h2 class="display h2" style="margin:0">${esc(nx.title)}</h2>
+      ${simple() && nx.kind !== 'done' ? '' : `<p class="muted" style="margin:0">${esc(nx.sub)}</p>`}
+      ${nx.dur && !(simple() && nx.title.includes(nx.dur)) ? `<p class="small nb-meta" style="margin:0">Takes <b>${esc(nx.dur)}</b></p>` : ''}
+      ${nx.kind === 'done' && doneLine ? `<p class="small" id="brainTodayResult" style="margin:0">${esc(doneLine)}</p>` : ''}
+      <button class="cta" type="button" data-brain="next">${esc(nx.cta)}</button>
+      ${picks && !runMain ? `<button class="ghost" type="button" data-brain="run" id="brainRun">Three short games · ${runLen.toLowerCase()}</button>` : ''}
+    </div>
+    ${simple() ? `<button type="button" class="ghost full" data-go="braincheck" id="brainCheckRow">Brain and mood check</button>
+    <details class="card fold-more" id="brainRest"><summary><span>More practice</span>${due ? `<span class="muted small">${due} to review</span>` : ''}</summary><div class="stack fold-body">${rest()}<p class="muted small" style="margin:0 4px">None of this diagnoses or treats any condition.</p></div></details>
+    <p class="muted small" style="margin:0 4px">Worried about your memory or your mood? See a doctor.</p>` : `${rest()}
+    <p class="muted small" style="margin:0 4px">None of this diagnoses or treats any condition. If you're worried about your memory or your mood, see a doctor.</p>`}`;
+  renderHub(S); // the front page shows the same score
+  if (six) $('#brainRest .fold-body')?.append(six);
   for (const id of wasOpen) { const d = id && (el.querySelector('#' + id) || host?.querySelector('#' + id)); if (d) d.open = true; }
 }
 
@@ -565,10 +575,9 @@ function session() {
   overlayCleanup = () => { ss.alive = false; ss.timers.forEach(clearTimeout); };
   return ss;
 }
-/** Hours slept last night, if the morning check logged it in the last day and a half. */
+/** Hours slept last night (or the night before, when last night is not in). */
 function lastSleep() {
-  const r = [...(ctx.S.readiness || [])].filter(x => +x.sleepH > 0 && Date.now() - x.at < 1.5 * DAY).sort((a, b) => b.at - a.at)[0];
-  return r ? +r.sleepH : null;
+  return sleepRecent(ctx.S, { days: 2 }).rows.at(-1)?.h ?? null; // the one sleep reader: check-in, Sleep page or watch (1 Jan 2027)
 }
 
 /* Alertness check (PVT) */
@@ -1158,7 +1167,7 @@ function openLesson(id) {
   const b = brain();
   openOverlay(`Lesson · ${l.mins} minutes`, `<h2 class="display h2" style="margin:0">${esc(l.title)}</h2>
     ${l.body.map(p => `<p style="margin:0">${esc(p)}</p>`).join('')}
-    <div class="card stack lesson-do"><span class="eyebrow">Do this</span><b>${esc(l.action)}</b></div>
+    <div class="card stack lesson-do"><span class="eyebrow">Do this</span><b>${esc(l.id === 'food' && !may(ctx.S)('nuts') ? 'Add one portion of leafy greens today.' : l.action)}</b></div>
     <div class="stack" id="lqBox"><span class="eyebrow">Check yourself</span><p style="margin:0"><b>${esc(l.quiz.q)}</b></p>
       <div class="stack quiz">${l.quiz.options.map((o, i) => `<button type="button" class="ghost" data-q="${i}">${esc(o)}</button>`).join('')}</div></div>
     <div class="btn-row">${l.go ? `<button class="ghost" type="button" id="lsGo">${GO_LABEL[l.go]}</button>` : ''}<button class="cta" type="button" id="lsDone">Done</button></div>`);

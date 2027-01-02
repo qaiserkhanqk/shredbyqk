@@ -1,5 +1,6 @@
 // The "Help now" screen (#help) and the Mind card "What would help right now?" (#mindHelp). Logic: js/helpnow.js.
 // Loaded with the app shell (precached), so it works offline. Sends nothing unless the person taps "Let QK know".
+import { simple } from './steps.js'; // the simple layout members see (1 Jan 2027)
 import * as H from './helpnow.js';
 import * as MA from './mind-adapt.js'; // one matched Mind tool a day (14 Dec 2026); stays on this phone, never in coach copies
 import { careDue } from './mood.js';
@@ -111,6 +112,13 @@ export function renderMindHelp(next = null) {
   let ma = null; try { MA.score(S, Date.now()); ma = careDue(S, Date.now()) ? null : MA.offer(S, Date.now(), { skipTalk: true, ...(X.mindCtx?.() || {}) }); if (ma?.id === 'talk') ma = null; } catch { ma = null; }
   // Mind learns what helps: tools she rated "Better" come first, said in one line, with one tap to undo it.
   let lo = { options: H.options(S), line: null, changed: false }, rep = []; try { lo = MA.learnedOrder(S, H.options(S)); rep = MA.report(S); } catch { /* the usual order */ }
+  const notes = () => `${rep.length ? `<details class="small" id="mhReport"><summary>What your own check-ins show</summary>${rep.map(l => `<p class="muted" style="margin:4px 0 0">${esc(l)}</p>`).join('')}</details>` : ''}
+    ${hid.length ? `<details class="small"><summary>Tools you asked me not to suggest (${hid.length})</summary>${hid.map(o => `<p style="margin:4px 0">${esc(o.label)} <button type="button" class="linkbtn small" data-mhon="${o.id}">Suggest again</button></p>`).join('')}</details>` : ''}
+    <details class="small" id="mhShare"><summary>What your coach sees from Mind</summary>
+      <p style="margin:6px 0">Nothing from your moods, notes or tools, unless you turn this on.</p>
+      <label class="check"><input type="checkbox" id="mhShareMood" ${H.shareMoodLow(S) ? 'checked' : ''}> Share a low-mood streak with my coach</label>
+      <p class="muted" style="margin:4px 0 0">If on, your coach would see only a count, for example "Low mood 3 days in a row". Never your faces, energy or notes.</p>
+    </details>`; // what her check-ins show, tools she hid, and what the coach can see
   adaptShown = ma;
   root.innerHTML = `${ma ? `<div class="card stack" id="maCard" data-ma="${ma.id}">
     <b>${esc(ma.title)}</b><p class="small" style="margin:0">${esc(ma.body)}</p>${ma.note ? `<p class="muted small" style="margin:0">${esc(ma.note)}</p>` : ''}
@@ -124,17 +132,12 @@ export function renderMindHelp(next = null) {
       if (next) return `<div class="stack mh-list">${H.OPTIONS.filter(o => next.includes(o.id)).map(btn).join('')}</div>`;
       // 27 Dec 2026 (QK: "way too crowded"): both ways to reach a person and the first two tools (what helped before comes first); the rest one tap away.
       const tools = lo.options.filter(o => !o.urgent && o.id !== 'person'), late = tools.slice(2);
+      if (simple()) return `<div class="stack mh-list">${lo.options.filter(o => !late.includes(o)).map(btn).join('')}</div><details class="mh-more" id="mhMore"${moreTools || openAllMh() ? ' open' : ''}><summary>More</summary>${late.length ? `<div class="stack mh-list">${late.map(btn).join('')}</div>` : ''}${notes()}</details>`;
       return `<div class="stack mh-list">${lo.options.filter(o => !late.includes(o)).map(btn).join('')}</div>${late.length ? `<details class="mh-more" id="mhMore"${moreTools || openAllMh() ? ' open' : ''}><summary>More ways</summary><div class="stack mh-list">${late.map(btn).join('')}</div></details>` : ''}`; })()}
     ${stepShown ? `<p class="small" style="margin:0" id="mhStep">${esc(stepShown)}</p>` : ''}
     ${!next && lo.changed ? `<p class="muted small" style="margin:0" id="mhLearned">${esc(lo.line)} <button type="button" class="linkbtn small" data-mhlearn="off">Use the usual order</button></p>` : !next && S.mindAdapt?.learnOff === true ? '<p class="muted small" style="margin:0" id="mhLearnOff"><button type="button" class="linkbtn small" data-mhlearn="on">Put what helped me first</button></p>' : ''}
-    ${rep.length ? `<details class="small" id="mhReport"><summary>What your own check-ins show</summary>${rep.map(l => `<p class="muted" style="margin:4px 0 0">${esc(l)}</p>`).join('')}</details>` : ''}
-    ${hid.length ? `<details class="small"><summary>Tools you asked me not to suggest (${hid.length})</summary>${hid.map(o => `<p style="margin:4px 0">${esc(o.label)} <button type="button" class="linkbtn small" data-mhon="${o.id}">Suggest again</button></p>`).join('')}</details>` : ''}
-    <details class="small" id="mhShare"><summary>What your coach sees from Mind</summary>
-      <p style="margin:6px 0">Nothing from your moods, notes or tools, unless you turn this on.</p>
-      <label class="check"><input type="checkbox" id="mhShareMood" ${H.shareMoodLow(S) ? 'checked' : ''}> Share a low-mood streak with my coach</label>
-      <p class="muted" style="margin:4px 0 0">If on, your coach would see only a count, for example "Low mood 3 days in a row". Never your faces, energy or notes.</p>
-    </details>
-    <p class="muted small" style="margin:0">Self-help tools, not treatment. Answers stay on this phone.</p>
+    ${simple() && !next ? '' : notes()}
+    <p class="muted small" style="margin:0">Self-help tools, not treatment.${simple() ? '' : ' Answers stay on this phone.'}</p>
   </div>`;
 }
 

@@ -12,7 +12,8 @@
 // never suggests supplements or probiotics, never scores a microbiome, and never says a food cures or prevents anything.
 // Warning signs (js/gut.js WARNING_SIGNS) skip everything and point to care.
 import { keyOf, addDays, mondayOf, eatenFood } from './evidence.js';
-import { refAllowed, rulesOf } from './dietplan.js';
+import { refAllowed } from './dietplan.js';
+import { ideaRules } from './food-names.js';
 import { gutContext, WARNING_SIGNS, warningCheck } from './gut.js';
 import { fibreTarget } from './foodquick.js';
 import { targets } from './nutrition.js';
@@ -153,7 +154,7 @@ export const GUT_REF = Object.freeze({
 });
 /** Whether this gut food may be suggested to this person. Nothing set: anything. Any rule set: only foods whose
  *  ingredients Nutrition knows and that the rules allow. */
-export function suggestable(S, id, rules = rulesOf(S)) {
+export function suggestable(S, id, rules = ideaRules(S)) {
   return refAllowed(GUT_REF[id] || null, rules);
 }
 
@@ -231,7 +232,7 @@ export function nextIdea(S, wk = week(S), { now = Date.now() } = {}) {
   if (wk.count >= PLANT_GOAL) return { id: null, text: 'Thirty different plants this week. Keep the variety going.', why: 'done' };
   // Nutrition's exclusions first (journey brief check 12): a group's usual line only when every food it names may be
   // suggested, else one allowed plant from that group, else the next empty group. Nothing allowed: no idea at all.
-  const rules = rulesOf(S), ok = id => suggestable(S, id, rules), have = new Set(wk.plants.map(p => p.id));
+  const rules = ideaRules(S), ok = id => suggestable(S, id, rules), have = new Set(wk.plants.map(p => p.id));
   const order = ['pulse', 'veg', 'fruit', 'grain', 'nut', 'herb'];
   for (const g of order.filter(k => !wk.groups[k])) {
     if (IDEAS[g].names.every(ok)) { const { names, ...idea } = IDEAS[g]; return { ...idea, group: g, why: 'missing-group' }; }
@@ -277,7 +278,7 @@ const SWAPS = Object.freeze({
   sweet: [{ to: 'dates', names: ['dates'], text: 'Mithai → a few khajoor or a piece of fruit.' }],
 });
 /** The swap for one food on the plate, or null. Also the check the Swap button repeats before it changes the plate. */
-export function swapFor(S, from, rules = rulesOf(S)) {
+export function swapFor(S, from, rules = ideaRules(S)) {
   const c = (SWAPS[from] || []).find(x => x.names.every(id => suggestable(S, id, rules)));
   if (!c) return null;
   const { names, ...swap } = c; return { from, ...swap };
@@ -290,7 +291,7 @@ export function itemOf(id) {
 export function plate(ids = [], S = {}) {
   const items = [...new Set(ids)].map(itemOf).filter(Boolean);
   const covered = SLOTS.filter(s => items.some(s.test)).map(s => s.id);
-  const rules = rulesOf(S), swaps = items.map(i => swapFor(S, i.id, rules)).filter(Boolean).slice(0, 2);
+  const rules = ideaRules(S), swaps = items.map(i => swapFor(S, i.id, rules)).filter(Boolean).slice(0, 2);
   const plants = items.filter(i => i.kind === 'plant').length;
   const missing = SLOTS.filter(s => !covered.includes(s.id)).map(s => s.name.toLowerCase());
   const ctx = context(S);
@@ -323,7 +324,7 @@ export const ORGAN_GUIDE = Object.freeze({
 // S (optional): the person, so "foods that help" leaves out what Nutrition keeps out for them (19 Dec 2026).
 export const guideFor = (organ, S = null) => {
   const g = ORGAN_GUIDE[organ]; if (!g) return null;
-  const rules = S ? rulesOf(S) : null;
+  const rules = S ? ideaRules(S) : null;
   return { organ, does: g.does, foods: g.foods.filter(id => !rules || suggestable(S, id, rules)).map(itemOf).filter(Boolean), tips: g.tips.map(t => ({ ...t, source: SOURCES[t.src] })),
     note: 'Reference anatomy, not a picture of your organs. Everyday food habits for the gut in general, not medical care.' };
 };

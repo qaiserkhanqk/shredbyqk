@@ -152,7 +152,7 @@ export function corrections(c, L = 'en') {
   }
   if (f?.target) {
     if (f.eaten.kcal > f.target.kcal * 1.1) out.push(T(L, 'cOver', n(f.eaten.kcal - f.target.kcal)));
-    if (hour >= 17 && f.eaten.count && f.target.protein != null && f.eaten.protein < f.target.protein * 0.6) out.push(T(L, 'cProtein', n(f.eaten.protein), n(f.target.protein)));
+    if (hour >= 17 && f.eaten.count && f.target.protein != null && f.eaten.protein < f.target.protein * 0.6) out.push(T(L, 'cProtein', n(f.eaten.protein), n(f.target.protein), f.mayEat));
     if (hour >= 20 && !f.eaten.count) out.push(T(L, 'cNothing'));
   }
   if (c.daysSinceWeighIn != null && c.daysSinceWeighIn > 14) out.push(T(L, 'cWeigh', c.daysSinceWeighIn));

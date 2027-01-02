@@ -49,6 +49,22 @@ export function loadEntries(S, { now = Date.now(), rehab = true } = {}) {
   if (rehab) for (const c of S?.rehab?.active?.checkins || []) if (saysSession(c) && c.at <= now && !has(c.at, /rehab/i)) out.push({ at: c.at, kind: 'rehab', minutes: EST.rehabMinutes, rpe: EST.rehabRpe, est: true });
   return out.sort((a, b) => a.at - b.at);
 }
+export const real = (x, now) => x && !x.demo && !x.deleted && !x.internal && +x.at > 0 && +x.at <= now;
+const asRun = (at, mins, now) => ({ activity: 'running', start: at, end: Math.min(now, at + mins * 60e3), mins: Math.round(mins) });
+export const recorded = (S, now) => (S?.runs || []).filter(r => real(r, now) && +r.distM > 0).map(r => ({ ...asRun(+r.at, +r.movingSec > 0 ? +r.movingSec / 60 : +r.distM / 1000 * EST.runMinPerKm, now), km: +r.distM / 1000 }));
+// A ticked plan run keeps the moment it was ticked, not when it was run, so it is the same run as a timed one when it was ticked
+// during it or within 3 hours after (as loadEntries) at a pace a person can run, or on the same day at a recorded distance within 20% [J].
+const TICK_AFTER = 3 * 3600e3, PACE = [3, 12], KM_NEAR = 0.2;
+const sameRun = (t, w) => (t.at >= w.start - 5 * 60e3 && t.at <= w.end + TICK_AFTER && w.mins / t.km >= PACE[0] && w.mins / t.km <= PACE[1])
+  || (w.km > 0 && dayKey(t.at) === dayKey(w.start) && Math.abs(w.km - t.km) <= KM_NEAR * w.km);
+/** The ticked plan runs that are not one of `timed`. Each timed run answers for one tick, so two real runs in a day both count. */
+export function otherTicks(S, timed, now) {
+  const free = [...timed].sort((a, b) => b.start - a.start);
+  return (S?.run?.log || []).filter(r => real(r, now) && +r.km > 0).map(r => ({ at: +r.at, km: +r.km })).filter(t => { const i = free.findIndex(w => sameRun(t, w)); if (i < 0) return true; free.splice(i, 1); return false; })
+    .map(t => asRun(t.at, t.km * EST.runMinPerKm, now));
+}
+/** Runs as js/outside.js reads a workout, so they tire the legs like a watch run does. A run both recorded and ticked is one run. */
+export const runWorkouts = (S, now = Date.now()) => { const rec = recorded(S, now); return [...rec, ...otherTicks(S, rec, now)]; };
 /** The one answer for a person's state. */
 export const spikeOf = (S, now = Date.now()) => acuteChronic(loadEntries(S, { now }), now);
 /** The member's line. Never "risk", never "injury". */

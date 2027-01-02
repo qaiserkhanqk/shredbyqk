@@ -202,3 +202,6 @@ A model named here must be on the approved list in `supabase/functions/_shared/a
 Optional secrets (backup only): `GEMINI_MODEL` (default `gemini-3.8-flash`, the double-check), `FAST_MODEL` (default
 `gemini-3.1-flash-lite`, the first answer), `RATE_PER_MIN` (default 20 per client). After changing dishes in
 `js/nutrition.js`, run `node tools/make-food-catalogue.mjs` and deploy again; `npm test` fails until you do.
+
+## One leaderboard for everyone (1 Jan 2027)
+`supabase/migrations/20270101_app_board.sql` (last, after the legal answer, all 25 updates and the checks: `docs/server/go-live.md` step 1.9; it refuses to run without the security step). Until it is run the app says "The board opens soon". Names reported by three people stop showing: look at `app_board_reports`, then set `app_board_members.name_off` back to false for a name that is fine.

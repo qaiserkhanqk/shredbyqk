@@ -21,16 +21,21 @@ import { navIntent } from './journey.js';
 import { assistIntent, ownFirst, answer as assistAnswer, mealText, notAMeal, coachNotes, placesNeed, PLACES_SHORT_WAIT_MS } from './assist.js';
 import { ownIntent, ownAnswer, routeClear, illKnown } from './assist-own.js';
 import { replyLang, slang, SLANG_KIND, rtlLines } from './assist-i18n.js';
+import { fitFoods } from './food-answer.js'; // his written answers name only foods this member may have (QK, 1 Jan 2027)
 import { saysDislike } from './dietvoice.js';
 import { parseMeal } from './foodtext.js';
+import { notFood } from './not-food.js';
 import { readFlags } from './cycle/flags.js';
 import * as MU from './maternal-urgent.js'; // urgent warning signs in pregnancy and after a birth: the neutral exercise hold (25 Dec 2026)
 import * as AP from './assistant-policy.js'; // the one shared safety and intent policy, and the honest "nobody is connected" wording (23 Dec 2026)
 import * as TRIP from './trip.js'; // "I'm going to Dubai for three days": one combined preview, Accept / Review / Keep current (25 Dec 2026)
 import * as OUT from './chat-outbox.js'; // message states, merge by stable key, retry, the recovery poll (25 Dec 2026, Brief 01 section 5)
 import { localDay } from './local-day.js';
+import { journalOf, journalReply } from './journal.js';
 import { pastMealOf, pastMealReply } from './past-meal.js'; // "kal dinner mein 2 roti thi": yesterday, on this phone's clock; nothing is logged from it (27 Dec 2026)
 import { chatGuard } from './supplements.js'; // the shared dose gate on every assistant reply (20 Dec 2026)
+/** A written answer, without the foods this member must not be offered (js/food-answer.js). A safety reply is never touched. */
+const forMember = (r, text) => (r?.body && r.entry && !r.safety ? { ...r, body: fitFoods(r.body, X.S, { entry: r.entry, lang: replyLang(text) === 'en' ? 'en' : 'roman' }) } : r);
 export { DEMO_CHAT };
 /** The activity gate's words when training is off today, else ''. No answer from it is not permission. */
 const heldText = S => { try { const g = activityGate(S); return g.exercise ? '' : g.text; } catch { return 'Rest is part of the plan.'; } };
@@ -144,6 +149,7 @@ export function initChat(x) {
     if (ac || fx) {
       const r = rows.find(x => String(x.id) === (ac || fx).dataset[ac ? 'chatact' : 'chatfix']); if (!r?.act) return;
       if (r.act.type === 'start') { r.actDone = ac ? 'Starting…' : 'Opened to change'; if (!live()) store.set(DEMO_CHAT, rows.slice(-200)); render(); closeChat(); (ac ? X.startToday : X.changeSport)?.(); return; }
+      if (r.act.type === 'journal') { r.actDone = !ac ? 'Not added' : X.journalAdd(r.act.label) ? '✓ In your journal. Marked for today.' : 'Your journal is full. Take one out in Nutrition first.'; if (ac) { r.go = 'food-journal'; r.goLabel = 'your journal'; } if (!live()) store.set(DEMO_CHAT, rows.slice(-200)); return render(); }
       if (r.act.type === 'week-swap') { if (ac) { const ok = X.weekSwapApply?.(r.act); r.actDone = ok ? `✓ Swapped to ${r.act.title}` : 'It changed since I looked, so nothing was swapped. Open Food to see your week.'; } else { r.actDone = 'Opened Food'; closeChat(); X.go?.('food'); } if (!live()) store.set(DEMO_CHAT, rows.slice(-200)); return render(); }
       if (ac) { const got = X.logMeal(r.act.text); r.actDone = got?.logged?.length ? `✓ Added: ${got.kcal.toLocaleString('en-GB')} kcal` : 'Couldn\'t add that. Tap Fix it.'; }
       else { r.actDone = 'Opened in Food to fix'; closeChat(); X.go?.('food'); setTimeout(() => X.fixMeal?.(r.act.text), 50); }
@@ -197,7 +203,7 @@ function render() {
   // The small line under a message of theirs: what is known about it right now, and Retry when it did not go.
   const stateOf = (r, i) => { if (r.sender !== 'client' || !r.key) return ''; const line = OUT.stateLine(r, { coachName: coachName(), botName: botName(), replied: rows.slice(i + 1).some(x => x.sender !== 'client') });
     return line ? `<span class="muted small chat-state" data-state="${esc(r.state)}" role="status">${esc(line)}${r.state === 'failed' ? ` <button type="button" class="linkbtn" data-chatretry="${esc(r.key)}">Try again</button>` : ''}</span>` : ''; };
-  body.innerHTML = rows.length ? rows.map((r, i) => `<div class="chat-msg ${r.sender}" dir="auto">${who(r)}${msgHTML(r)}${stateOf(r, i)}${r.sender === 'assistant' ? `<span class="muted small chat-auto">${esc(AP.AUTOMATED_LABEL)}</span>` : ''}${r.go ? `<button type="button" class="chat-go" data-chatgo="${esc(r.go)}">Open ${esc(r.goLabel || '')}</button>` : ''}${r.undo && !r.undone ? `<button type="button" class="chat-go ghost" data-chatundo="${esc(r.id)}">Undo</button>` : r.undone ? `<span class="muted small">${esc(r.undone)}</span>` : ''}${r.acts?.length && !r.actDone ? `<span class="chat-acts">${r.acts.map((x, i) => `<button type="button" class="chat-go${i ? ' ghost' : ''}" data-chatpa="${esc(r.id)}|${i}">${esc(x.label)}</button>`).join('')}</span>` : ''}${r.trip && !r.tripDone ? `<span class="chat-acts"><button type="button" class="chat-go" data-trip="accept|${esc(r.id)}">Accept</button>${r.tripReviewed ? '' : `<button type="button" class="chat-go ghost" data-trip="review|${esc(r.id)}">Review</button>`}<button type="button" class="chat-go ghost" data-trip="keep|${esc(r.id)}">Keep current</button></span>` : r.trip ? `<span class="muted small" role="status">${esc(r.tripDone)}</span>${r.tripId ? `<button type="button" class="chat-go ghost" data-trip="cancel|${esc(r.id)}">Cancel trip plan</button>` : ''}` : ''}${r.act && !r.actDone ? `<span class="chat-acts"><button type="button" class="chat-go" data-chatact="${esc(r.id)}">${r.act.type === 'start' ? 'Start today\'s session' : r.act.type === 'week-swap' ? 'Swap it' : 'Add to today'}</button><button type="button" class="chat-go ghost" data-chatfix="${esc(r.id)}">${r.act.type === 'start' ? 'Change' : r.act.type === 'week-swap' ? 'Open Food' : 'Fix it'}</button></span>` : r.actDone ? `<span class="muted small">${esc(r.actDone)}</span>` : ''}<time>${time(r.created_at)}</time>${r.sender !== 'client' ? `<button type="button" class="chat-play" data-play="${esc(r.id)}" aria-label="Play this message">▶ Play</button>` : ''}</div>`).join('')
+  body.innerHTML = rows.length ? rows.map((r, i) => `<div class="chat-msg ${r.sender}" dir="auto">${who(r)}${msgHTML(r)}${stateOf(r, i)}${r.sender === 'assistant' ? `<span class="muted small chat-auto">${esc(AP.AUTOMATED_LABEL)}</span>` : ''}${r.go ? `<button type="button" class="chat-go" data-chatgo="${esc(r.go)}">Open ${esc(r.goLabel || '')}</button>` : ''}${r.undo && !r.undone ? `<button type="button" class="chat-go ghost" data-chatundo="${esc(r.id)}">Undo</button>` : r.undone ? `<span class="muted small">${esc(r.undone)}</span>` : ''}${r.acts?.length && !r.actDone ? `<span class="chat-acts">${r.acts.map((x, i) => `<button type="button" class="chat-go${i ? ' ghost' : ''}" data-chatpa="${esc(r.id)}|${i}">${esc(x.label)}</button>`).join('')}</span>` : ''}${r.trip && !r.tripDone ? `<span class="chat-acts"><button type="button" class="chat-go" data-trip="accept|${esc(r.id)}">Accept</button>${r.tripReviewed ? '' : `<button type="button" class="chat-go ghost" data-trip="review|${esc(r.id)}">Review</button>`}<button type="button" class="chat-go ghost" data-trip="keep|${esc(r.id)}">Keep current</button></span>` : r.trip ? `<span class="muted small" role="status">${esc(r.tripDone)}</span>${r.tripId ? `<button type="button" class="chat-go ghost" data-trip="cancel|${esc(r.id)}">Cancel trip plan</button>` : ''}` : ''}${r.act && !r.actDone ? `<span class="chat-acts"><button type="button" class="chat-go" data-chatact="${esc(r.id)}">${r.act.type === 'start' ? 'Start today\'s session' : r.act.type === 'week-swap' ? 'Swap it' : r.act.type === 'journal' ? 'Add to journal' : 'Add to today'}</button><button type="button" class="chat-go ghost" data-chatfix="${esc(r.id)}">${r.act.type === 'start' ? 'Change' : r.act.type === 'week-swap' ? 'Open Food' : r.act.type === 'journal' ? 'Not now' : 'Fix it'}</button></span>` : r.actDone ? `<span class="muted small">${esc(r.actDone)}</span>` : ''}<time>${time(r.created_at)}</time>${r.sender !== 'client' ? `<button type="button" class="chat-play" data-play="${esc(r.id)}" aria-label="Play this message">▶ Play</button>` : ''}</div>`).join('')
     : `<p class="muted small chat-empty">${esc(AP.chatEmpty({ live: live(), coachName: coachName() }))}</p>`;
   // "is typing" only while a reply is really being written: a request to the assistant is in flight, or (signed out)
   // the preview's own reply is on its way. It is never shown just because time has not run out (25 Dec 2026).
@@ -411,16 +417,19 @@ async function send() {
   }
   // Their own training, sleep and week (js/assist-own.js): before the general answers, which matched "bench last time" to another page.
   if (routeClear(route) && X.ownCtx) { try { const c = X.ownCtx(), i = ownIntent(text, c), l = replyLang(text), a = i && ownAnswer(i, c, l === 'en' ? 'en' : 'roman'); if (a?.reply) nav = { reply: a.reply, go: a.go, label: a.label, ...(a.acts ? { acts: a.acts } : {}) }; } catch (e) { console.warn('own', e); } }
+  // "I've been having a ginger shot every morning. Can I track that?" (js/journal.js): said back first, added on a tap.
+  if (!nav && routeClear(route) && X.journalAdd) { const j = journalOf(text); if (j) nav = { reply: journalReply(j, replyLang(text) === 'en' ? 'en' : 'roman'), act: { type: 'journal', label: j.label } }; }
   // Life changes said in plain words (js/app.js lifeReply): a weight goal with a date, a daily routine, plans to eat out.
   if (!nav && routeClear(route) && X.lifeReply) { try { nav = X.lifeReply(text); } catch (e) { console.warn('life', e); } }
   // "Why?" / "what's the evidence?" about the app's own rules: answered here with the source, live or offline (js/knowledge.js).
   const lastKb = [...rows].reverse().find(r => r.sender !== 'client')?.kb || null;
-  if (!nav && !(routeClear(route) && X.assistCtx && ownFirst(text))) { const k = knowledgeReply(text, { last: lastKb }); if (k) nav = { reply: k.body, kb: k.entry }; }
+  if (!nav && !(routeClear(route) && X.assistCtx && ownFirst(text))) { const k = knowledgeReply(text, { last: lastKb }); if (k) nav = { reply: forMember(k, text).body, kb: k.entry }; }
   // Low on motivation: a friend's line in their style, then one small step (QK, 2026-12-03).
   if (!nav) { const m = motivateReply(text, { name: (X.S.profile?.name || X.S.name || '').split(' ')[0], age: X.S.profile?.age, sex: X.S.profile?.sex, style: X.S.prefs?.chatStyle || 'match', held: heldText(X.S), quiet: quietNow(X.S) }); if (m) nav = { reply: m.body }; }
   // A meal on an earlier day: said back with what is not known, one question, nothing logged. No AI is asked.
   if (!nav && routeClear(route)) { let pm0 = null; try { pm0 = pastMealOf(text, { parse: parseMeal }); } catch (e) { console.warn('past meal', e); } if (pm0) { const l = replyLang(text); nav = { reply: pastMealReply(pm0, l === 'ur' ? 'ur' : l === 'en' ? 'en' : 'roman'), go: 'food', label: 'Food' }; } }
   let intent = nav || !routeClear(route) ? null : assistIntent(text);
+  if (intent === 'log-food' && notFood(text)) intent = null; // blood, chest pressure or a collapse is never a meal
   if (intent === 'log-food' && X.previewMeal && notAMeal(text, t => { const m = parseMeal(mealText(t)); return m?.rule || m?.negated || X.previewMeal(mealText(t)); })) intent = null;
   if (intent && X.assistCtx) {
     try {
@@ -602,7 +611,7 @@ function demoReply(text) {
     const all = store.get(DEMO_CHAT) || [], now = new Date().toISOString();
     all.push({ id: Date.now(), sender: 'client', body: text, created_at: now, ...(reason ? { flagged: reason } : {}) });
     const last = [...all].reverse().find(m => m.sender !== 'client')?.kb || null;
-    const r = offlineReply(text, { name: (X.S.profile?.name || X.S.name || '').split(' ')[0], coachName: 'QK', last, age: X.S.profile?.age, sex: X.S.profile?.sex, style: X.S.prefs?.chatStyle || 'match', country: helpCountryOf(X.S), held: heldText(X.S), quiet: quietNow(X.S) });
+    const r = forMember(offlineReply(text, { name: (X.S.profile?.name || X.S.name || '').split(' ')[0], coachName: 'QK', last, age: X.S.profile?.age, sex: X.S.profile?.sex, style: X.S.prefs?.chatStyle || 'match', country: helpCountryOf(X.S), held: heldText(X.S), quiet: quietNow(X.S) }), text);
     all.push({ id: Date.now() + 1, sender: 'assistant', body: AP.honestReply(r.body, { coachName: 'QK' }), ...(r.entry ? { kb: r.entry } : {}), created_at: new Date().toISOString() }); // 23 Dec 2026: no coach is connected here, so the reply never says it was shown to one
     store.set(DEMO_CHAT, all.slice(-100)); rows = all; waitUntil = 0; render();
   }, 700);

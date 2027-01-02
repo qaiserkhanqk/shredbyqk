@@ -95,7 +95,7 @@ it:
   (measurements and how each was taken, pain check-ins, questionnaire totals, warning-sign pauses). Stopping sharing
   deletes it from the server.
 - **Menus** you photograph and send for your coach to check (the items read from the menu, not the photo).
-- **Leaderboard:** your weekly score. You are shown on the leaderboard unless you hide yourself. Other clients of the
+- **Leaderboard:** your weekly score. The leaderboard is open to everyone in the app, and you are on it only if you choose to join. Then everyone signed in to the app can see the board name you chose (or “Anonymous”), your rank and your points. Under-18s always show as “Anonymous”. You can leave at any time. Other clients of the
   same coach see your nickname (or first name and initial) and points only.
 
 **Never sent to a coach:** camera video, photos, period and cycle data, heart rate, heart rate variability, breathing

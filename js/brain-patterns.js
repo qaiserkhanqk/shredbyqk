@@ -7,6 +7,7 @@
 // Also here: the forward-looking "heads up" card, and the low-mood support wording. Pure; tests/daybrain.test.mjs.
 import { measured } from './readyone.js';
 import { dayKey } from './load.js';
+import { pageNights } from './daily-inputs.js';
 import { addDays, nightSleepMin } from './health.js';
 import { fisherGreater, bhThreshold } from './personal-model.js';
 
@@ -49,6 +50,7 @@ export function dayTable(S, now = Date.now(), days = 180) {
     if (+c.sleepH > 0) r.sleepH = +c.sleepH;
   }
   if (!off.health) for (const [k, n] of Object.entries(S.health?.data?.nights || {})) { const d = addDays(k, 1); if (d >= from && T[d]?.sleepH == null) row(d).sleepH = nightSleepMin(n) / 60; }
+  if (!off.checkin) for (const x of pageNights(S, { now })) if (x.day >= from && (x.fix || T[x.day]?.sleepH == null)) row(x.day).sleepH = x.h; // typed on the Sleep page
   if (!off.skin) for (const [k, f] of Object.entries(S.skin?.feel || {})) if (k >= from && f?.tags) row(k).breakouts = f.tags.includes('spots');
   if (!off.training) for (const l of S.loads || []) { const k = dayKey(l.at); if (k >= from && l.rpe > 0) row(k).rpe = +l.rpe; }
   return T;

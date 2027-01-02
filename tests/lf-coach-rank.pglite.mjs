@@ -10,7 +10,7 @@ const PGlite = await loadPg(); if (!PGlite) notRun('lf-coach-rank.pglite');
 let fails = 0, n = 0;
 const ok = (name, pass, got) => { n++; if (!pass) fails++; console.log(`${pass ? 'PASS' : 'FAIL'} ${name}${!pass && got !== undefined ? '  — ' + JSON.stringify(got)?.slice(0, 500) : ''}`); };
 const UP = 'supabase/migrations/20261226_rank_exact.sql', DOWN = 'supabase/migrations/rollback/20261226_rank_exact_down.sql';
-const db = await freshDb(PGlite, f => !f.endsWith('20261226_rank_exact.sql'));
+const db = await freshDb(PGlite, f => !f.endsWith('20261226_rank_exact.sql') && !f.endsWith('20270101_app_board.sql') /* 1 Jan 2027: that one needs rank_exact first */);
 const MONTH = '2026-10', M1 = '2026-10-01', W = weeksOfMonth(MONTH), END = '2026-11-02'; // Mondays 28 Sep to 26 Oct
 const coachD = U(1), coachK = U(2), all = {};
 const EARLY = '2026-08-15T12:00:00Z';

@@ -21,6 +21,7 @@ import { homedir } from 'node:os';
 import { framesFromSession } from '../js/diagnostics.js';
 import { exFor } from '../js/library.js';
 import { sideOf } from '../js/clip-mark.js';
+import { isScan, groups } from '../js/clip-scan.js';
 import { runSet } from './lib/motion-run.mjs';
 
 /** [J] The least data worth reading anything into. A few people in one gym: a start, not proof. */
@@ -112,8 +113,11 @@ export function readSide(dir, side) {
   for (const c of clips) if (sideOf(c.person) !== side) throw new Error(`${c.file} is in ${side}/ but its person belongs on the other side. Import the clips again.`);
   const l = join(at, 'labels.json'); return { clips, labels: existsSync(l) ? JSON.parse(readFileSync(l, 'utf8')) : [] };
 }
-export function trainAll(tr, te) {
-  const out = { angles: {}, faults: {}, skipped: 0 }, A = angleRows(tr.clips), B = angleRows(te.clips);
+export function trainAll(tr, te, people = []) {
+  // 1 Jan 2027: posture, face and hair are counted, never trained on, until the fair test has been done and its pass marks set. NEED below is far too few people for a face.
+  const held = [...tr.clips, ...te.clips].filter(c => isScan(c.kind)), only = s => ({ ...s, clips: s.clips.filter(c => !isScan(c.kind) && !c.fair) }); // fair: agreed to testing only
+  tr = only(tr); te = only(te);
+  const out = { angles: {}, faults: {}, skipped: 0, ...(held.length ? { scans: groups(held, people) } : {}) }, A = angleRows(tr.clips), B = angleRows(te.clips);
   for (const id of new Set([...A, ...B].map(r => r.test))) out.angles[id] = trainAngle(A.filter(r => r.test === id), B.filter(r => r.test === id));
   const reps = s => s.labels.flatMap(l => { const c = s.clips.find(x => x.file === l.file), rows = c ? repRows(c, l) : []; if (!rows.length) out.skipped++; return rows; });
   const R = reps(tr), T = reps(te);
@@ -126,7 +130,8 @@ export function trainAll(tr, te) {
 if (import.meta.url === `file://${process.argv[1]}`) {
   const dir = resolve(process.argv[2] || join(homedir(), 'shred-eval-data/learn')), tr = readSide(dir, 'train'), te = readSide(dir, 'test');
   if (!tr.clips.length && !te.clips.length) { console.log(`No clips in ${dir}. Mark some in the app (Settings > App health > Teach the app), export them, then run tools/clip-mark-import.mjs.`); process.exit(0); }
-  const out = trainAll(tr, te), H = o => Object.entries(o || {}).map(([k, v]) => `${k} ${v}`).join(', ');
+  const folk = join(dir, 'people.json'), out = trainAll(tr, te, existsSync(folk) ? JSON.parse(readFileSync(folk, 'utf8')) : []), H = o => Object.entries(o || {}).map(([k, v]) => `${k} ${v}`).join(', ');
+  for (const [k, g] of Object.entries(out.scans || {})) if (g.scans) console.log(`${k}: ${g.scans} scans from ${g.people} people, ${g.settled} settled. Kept for the fair test, not trained on.`);
   console.table(Object.entries(out.angles).map(([test, r]) => ({ test, result: r.verdict, 'off by, now (°)': r.before ?? '', 'off by, trained (°)': r.after ?? '', data: H(r.have) })));
   console.table(Object.entries(out.faults).map(([fault, r]) => ({ fault, result: r.verdict, 'app now': r.before?.f1 ?? '', trained: r.after?.f1 ?? '', data: H(r.have) })));
   if (out.skipped) console.log(`${out.skipped} lifting clips left out: the app counted a different number of reps from the coach.`);

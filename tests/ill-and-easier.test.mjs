@@ -35,7 +35,7 @@ ok('both places that save a check-in use it', (app.match(/dropEasierUnlessWorse\
 // 3. One message on a held day
 ok('no "make today easier" while training is off', /const off = .*safetyHold\(gateNow\(\)\)/.test(app) && /kind !== 'hold' && act\.tier === 'next' && !!offer/.test(read('studio-home.js')));
 // 31 Dec 2026, seen on Home: "Rest today" at the top and "walk, mobility, easy cardio" (or "Train as planned") on the feeling card below.
-ok('the feeling card says rest too while training is off', /#readyTitle'\)\.textContent = !c \? '' : off \? 'Rest today' : rec\.title/.test(app) && /#readyReasons'\)\.innerHTML = c && !off \?/.test(app));
+ok('the feeling card says rest too while training is off', /#readyTitle'\)\.textContent = !c \? '' : off \? 'Rest today' : rec\.title/.test(app) && /#readyReasons'\)\.innerHTML = c && !off (?:&& \([^;?]+\) )?\?/.test(app)); // 1 Jan 2027: fewer reasons on an ordinary day; still none at all while training is off
 { const t = (await import('../js/brain-rules.js')).SETTINGS.session['rest-day'].text; ok('the reason card offers no activity on a held day', !/walk|cardio|mobility/i.test(t), t); }
 ok('the sheet has the button', /data-chg="ill"/.test(read('changed-ui.js'))); ok('cleared with the account', /'illDay'/.test(read('owner.js')));
 console.log(bad ? `${bad} FAILED` : 'ALL PASS'); process.exit(bad ? 1 : 0);

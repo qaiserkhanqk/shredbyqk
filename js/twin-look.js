@@ -83,6 +83,11 @@ export function signalsFor(S, o = {}, now = Date.now()) {
   return out;
 }
 /** What Home draws: problems first; results stay in the list, because the rings beside the twin already show them. */
+/** Labels on the twin never lie on each other (1 Jan 2027: "Hamstrings" was drawn over "Glutes"). at: [x, y] as shares of the
+ *  stage, in order; the first keeps its place and a later one moves up or down to the nearest free height. */
+export function spread(at, { dx = .45, dy = .13, top = .07, end = .82 } = {}) {
+  const out = []; for (const [x, y0] of at) { let y = y0; for (let n = 0; n < 150; n++) { const k = n % 2 ? -(n + 1) / 2 : n / 2, t = y0 + k / 100; if (k && (t < top || t > end)) continue; if (out.every(q => Math.abs(q[0] - x) >= dx || Math.abs(q[1] - t) >= dy - 1e-9)) { y = t; break; } } out.push([x, y]); } return out;
+}
 export const onHome = list => list.filter(s => s.kind !== 'result').slice(0, MAX_ON_HOME);
 /** Plain words for what has not been checked. Never a warning, only a gap. */
 export function unchecked(S, o = {}) {

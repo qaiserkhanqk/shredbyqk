@@ -15,17 +15,19 @@
 //   Stage C   clubGoals       C8  one collective goal and its reward status                       server: c8
 //             simplifyTracking C9 "Simplify tracking"                                             phone only
 //             localUpdates    C10 verified local updates                                          server: c10
+//   Stage F   clubFriends     friends' numbers and photo moments (1 Jan 2027)                     server: a4 and f1
 // 26 Dec 2026, QK: "turn on all features for clients as well". The five that never leave the phone ship ON. The five that need
 // the club server stay off until that server is live: on, they would only show "Community is switched off for now".
 export const CLUB_FLAGS = Object.freeze({
   clubResponses: false, planTest: true, changeReview: true, clubChallenge: false,
   lifeEvents: true, healthBudget: true, comebackClub: false,
   clubGoals: false, simplifyTracking: true, localUpdates: false,
+  clubFriends: false, // 1 Jan 2027: friends' numbers and photo moments. Needs the server switches a4 (groups) and f1
 });
 export const CLUB_FLAG_NAMES = Object.freeze(Object.keys(CLUB_FLAGS));
-export const STAGES = Object.freeze({ A: ['clubResponses', 'planTest', 'changeReview', 'clubChallenge'], B: ['lifeEvents', 'healthBudget', 'comebackClub'], C: ['clubGoals', 'simplifyTracking', 'localUpdates'] });
+export const STAGES = Object.freeze({ A: ['clubResponses', 'planTest', 'changeReview', 'clubChallenge'], B: ['lifeEvents', 'healthBudget', 'comebackClub'], C: ['clubGoals', 'simplifyTracking', 'localUpdates'], F: ['clubFriends'] });
 /** Which server switch a phone switch also needs (null: the feature never leaves the phone). */
-export const SERVER_SWITCH = Object.freeze({ clubResponses: 'a1', clubChallenge: 'a4', comebackClub: 'b7', clubGoals: 'c8', localUpdates: 'c10' });
+export const SERVER_SWITCH = Object.freeze({ clubResponses: 'a1', clubChallenge: 'a4', comebackClub: 'b7', clubGoals: 'c8', localUpdates: 'c10', clubFriends: 'f1' });
 /** Per-device override for a pilot phone or a test (never synced, never in a backup). */
 export const CLUB_KEY = 'shred_club_flags_v1';
 const saved = storage => { try { const v = JSON.parse(storage?.getItem(CLUB_KEY) || '{}'); return v && typeof v === 'object' ? v : {}; } catch { return {}; } };

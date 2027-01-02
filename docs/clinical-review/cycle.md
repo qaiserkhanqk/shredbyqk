@@ -77,3 +77,23 @@ The source pages were named in the brief. Nobody has yet checked that each page 
 say which page, or a better one, each topic should link to. The Urdu titles also need a native reader's check.
 
 Reviewed by: ______________________  Registration: ____________  Date: __________  Decision: approve / change / reject
+
+## Training label by phase, and resting heart rate in pregnancy
+
+Added 1 Jan 2027. **Neither has been reviewed by a clinician.** Code: `js/cycle/phase-labels.js` `TRAINING_ITEM` and
+`js/cycle/pregnancy-heart.js` `REVIEW_ITEM`, `REVIEWED` (empty). The studies do not support the training label; showing it is
+QK's product decision.
+
+| Rule id | Plain wording | Numbers | Source | Status |
+|---|---|---|---|---|
+| CY-PHASE-TRAIN@1 | A Low or High training label on each estimated part of the cycle: period Low, before ovulation High, around ovulation High, after ovulation Low. A guide only: it changes no weight, set, food, plan or hold. Her own rated sessions replace it. High is not shown with illness, the early signal, injury, pain, soreness, a low check-in, low energy or an open health check. | 3 cycles, 2 rated sessions in a phase, 3 in 4 cycles alike, all [J] | QK's product decision, NOT supported by the studies: doi:10.1249/MSS.0000000000004031 (24 women, no benefit); doi:10.1007/s40279-020-01319-3 (78 studies, trivial effect). Abstracts read | **Not reviewed.** Shown by owner decision, 1 Jan 2027 |
+| CY-PREG-HR@1 | In pregnancy, her own resting heart rate by week beside the middle value from one study. No alarm and no verdict. Hidden when she is unwell or a safety hold is open. Always with: "This cannot tell you if you or your baby are well. If you feel unwell or worried, call your maternity unit." | Trimesters 67, 72, 75.5 bpm; 3 readings a week and 3 weeks [J] | doi:10.1016/j.xagr.2024.100388 (612 pregnancies with heart data; full paper read; about half had a complication) | **Not reviewed. OFF until signed.** |
+
+Questions for the reviewer: is a Low or High label acceptable when the evidence does not support it? Could the pregnancy
+chart reassure someone who should call, or worry someone who is well?
+
+CY-PHASE-TRAIN@1. Reviewed by: ______________________  Registration: ____________  Date: __________  Decision: approve / change / reject
+
+Note on CY-PREG-HR@1: Kept off by QK's decision, 1 January 2027. Not reviewed.
+
+CY-PREG-HR@1. Reviewed by: ______________________  Registration: ____________  Date: __________  Decision: approve / change / reject

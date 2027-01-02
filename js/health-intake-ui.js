@@ -80,8 +80,10 @@ export function drawSignup(done) {
   // (view 0), before the conditions question, the lab checklist, any calorie target and any workout.
   signupDone = done; view = LCU.signupDue() ? 0 : 1; loadDraft(); paintSignup();
 }
+/** Back inside this step: from the safety check to the conditions, one page at a time. */
+export function backOne() { if (view !== 2) return false; view = 1; loadDraft(); paintSignup(); return true; }
 function paintSignup() {
-  const box = $('obHealth'); if (!box) return;
+  const box = $('obHealth'); if (!box) return; if (view) A.bar?.(view + 2);
   if (view === 0) return LCU.drawSignup(box, () => { view = 1; loadDraft(); paintSignup(); box.closest('#welcome')?.scrollTo?.(0, 0); box.querySelector('h2')?.focus?.(); });
   box.innerHTML = view === 1
     ? `<h2 class="display h2">Do you have any medical conditions or take regular medicines?</h2>${condHTML()}

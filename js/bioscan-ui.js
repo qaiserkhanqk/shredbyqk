@@ -8,14 +8,15 @@ import { localDay } from './local-day.js'; // the phone's own calendar day, not 
 
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const DAY = 864e5;
-let H = null; // { S(), LIB, persist(), startScan(), say?(text) }
+let H = null; // { S(), LIB, persist(), startScan(), whole?(), startWhole?(), say?(text) }   whole: this member has One Scan
+const whole = () => { try { return H?.whole?.() === true; } catch { return false; } };
 
 export function initBioScan(host) {
   H = host;
   document.addEventListener('click', e => {
     const b = e.target.closest('[data-bs]'); if (!b || !H) return;
     const S = H.S(), a = b.dataset.bs;
-    if (a === 'start') { hide(); H.startScan(); return; }
+    if (a === 'start') { hide(); if (whole()) H.startWhole(); else H.startScan(); return; }
     if (a === 'later-home') { (S.bioScan ||= {}).homeLaterAt = Date.now(); }
     if (a === 'later-gym') BS.skip(S);
     H.persist(); render(); hide('#bsRemind');
@@ -23,11 +24,12 @@ export function initBioScan(host) {
 }
 const hide = (sel = '#bsRemind') => { const el = document.querySelector(sel); if (el) el.hidden = true; };
 
-/** Home card: due, and not put off in the last 7 days. Pure, for tests. */
-export function homeCard(S, now = Date.now()) {
-  if (!BS.isDue(S, now)) return null;
+/** Home card: due, and not put off in the last 7 days. all: for the whole scan (One Scan) instead of the moves alone. Pure, for tests. */
+export function homeCard(S, now = Date.now(), all = false) {
+  if (!(all ? BS.isWholeDue(S, now) : BS.isDue(S, now))) return null;
   const later = S.bioScan?.homeLaterAt || 0; if (now - later < 7 * DAY) return null;
-  const first = !BS.lastScan(S);
+  const first = !BS.lastScan(S) && !S.bioScan?.fullAt;
+  if (all) return { eyebrow: first ? 'Your first step' : 'Monthly', title: first ? 'Your first scan' : 'Ready for your monthly scan?', body: 'Pulse, posture, face and hair in one go.', later: 'Later' };
   return {
     eyebrow: first ? 'Your first step · 1 minute' : 'Monthly · 1 minute',
     title: first ? 'Your Biomechanics Scan' : 'Your monthly Biomechanics Scan is due',
@@ -41,7 +43,7 @@ export function homeCard(S, now = Date.now()) {
 export function render() {
   if (!H) return;
   const el = document.querySelector('#bsHome'); if (!el) return;
-  const c = homeCard(H.S());
+  const c = homeCard(H.S(), Date.now(), whole());
   el.hidden = !c;
   if (c) el.innerHTML = `<span class="eyebrow">${esc(c.eyebrow)}</span><b>${esc(c.title)}</b><span class="muted small">${esc(c.body)}</span>
     <div class="btn-row"><button type="button" class="ghost" data-bs="later-home">${esc(c.later)}</button><button type="button" class="cta" data-bs="start" id="bsStartHome">Start the scan</button></div>`;
@@ -49,7 +51,7 @@ export function render() {
 
 /** After a set is logged (camera or quick log). Shows the gym reminder once per session when the scan is due. */
 export function afterSet() {
-  if (!H) return;
+  if (!H || whole()) return; // One Scan: its one reminder is the Home card
   const S = H.S(), d = new Date(); d.setHours(0, 0, 0, 0);
   const n = (S.sessions || []).filter(s => !s.demo && s.at >= +d).length, key = localDay(d);
   if (!BS.shouldRemind(S, { sessionKey: key, setsThisSession: n })) return;

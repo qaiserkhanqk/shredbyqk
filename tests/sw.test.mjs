@@ -43,7 +43,9 @@ check('a new build does not take over a running page by itself', /if \(!self\.re
 import path from 'node:path';
 const inShell = new Set([...shell.matchAll(/'([^']+)'/g)].map(m => m[1].replace(/^\.\//, '')));
 // Loaded on first use by choice (large): works with no signal only after it has been used once with signal.
-const FIRST_USE = new Set(['models/face_landmarker.task']);
+// 2 Jan 2027, deliberate: vendor/tf.fesm.min.mjs (1.1 MB) checks a photo before it is shared with friends. Sharing needs the internet, and
+// friends is off, so it is fetched and kept the first time it is used instead of being downloaded by every phone.
+const FIRST_USE = new Set(['models/face_landmarker.task', 'vendor/tf.fesm.min.mjs']);
 const at = rel => new URL('../' + rel, import.meta.url);
 const strip = s => s.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:'"`\\])\/\/.*$/gm, '$1');
 const seen = new Map(), queue = [];

@@ -37,7 +37,7 @@ export const SOURCES = Object.freeze([
     last: S => { const h = S.health || {}; return (h.granted?.length || Object.keys(h.asked || {}).length) ? (+h.at || Date.now()) : null; },
     appOnly: true },
   { id: 'sleep', title: () => 'Sleep', friction: 'Free. 20 seconds each morning, or from your watch.', staleDays: 14, go: 'today', focus: '#morningCheck|#readyCard', click: true,
-    last: S => { const r = lastAt((S.readiness || []).filter(x => x.sleepQ || x.sleepH)); const k = lastDayKey(S.health?.data?.nights); return Math.max(r || 0, k ? dayAt(k) : 0) || null; } },
+    last: S => { const r = lastAt((S.readiness || []).filter(x => x.sleepQ || x.sleepH)); const k = lastDayKey(S.health?.data?.nights), t = lastDayKey(S.sleepLog?.nights); return Math.max(r || 0, k ? dayAt(k) : 0, t ? dayAt(t) : 0) || null; } },
   { id: 'bloods', title: () => 'Blood tests', friction: 'Free to add. About 2 minutes with your lab report.', staleDays: 365, go: 'bloods', focus: '#bdAdd',
     last: S => lastAt(usableLog(S.longevity?.bloods || [])) },
   { id: 'weight', title: () => 'Weight', friction: 'Free. 10 seconds on any scale.', staleDays: 14, go: 'food', focus: '#foodWeight',

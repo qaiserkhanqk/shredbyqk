@@ -8,7 +8,8 @@
 // elimination diet, never raises fibre across the board, never suggests supplements, never scores a microbiome, and
 // says "linked with", never "intolerance". Warning signs skip all habit coaching and point to care.
 import { keyOf, addDays, eatenFood } from './evidence.js';
-import { refAllowed, rulesOf } from './dietplan.js';
+import { refAllowed } from './dietplan.js';
+import { ideaRules } from './food-names.js';
 import { healthFlagsOf } from './health-profile.js';
 
 // QK, 18 Dec 2026: "switch on each and every feature of the app" (licences for Atlas, Oxford Scores and FRAX confirmed; held-back research and sponsored switches included).
@@ -155,7 +156,7 @@ export function gutPlan(S = {}, obs = null, pick = null, { warn = null } = {}) {
   // Nutrition's exclusions (journey brief checks 12-13, 19 Dec 2026): the foods named must all be allowed for this
   // person (js/dietplan.js refAllowed). Pickled vegetables have no ingredient record, so with any rule set they are left
   // out of the line; with dairy kept out there is no checked option, so no line.
-  const rules = rulesOf(S), anyRule = rules.diet !== 'all' || rules.avoid.length || rules.noTags.length;
+  const rules = ideaRules(S), anyRule = rules.diet !== 'all' || rules.avoid.length || rules.noTags.length;
   const dairyOK = [{ t: 'ing', id: 'dahi' }, { t: 'dish', id: 'salted_lassi' }, { t: 'ing', id: 'milk' }].every(r => refAllowed(r, rules));
   if (!ctx.minor && !ctx.gutCondition && dairyOK) plan.food.push(gc('fermented', 'Fermented foods most days', anyRule ? 'Dahi or yoghurt, lassi or kefir. Start small if your stomach is sensitive.' : 'Dahi or yoghurt, lassi, kefir or pickled vegetables. Start small if your stomach is sensitive.', 'moderate', PLAN_SRC.wastyk, 'In a 10-week trial these raised the variety of gut microbes.'));
   plan.habits.push(gc('lateMeal', 'Finish dinner a while before bed', 'Leave about 2 to 3 hours between dinner and lying down if late meals leave you uncomfortable.', 'limited', PLAN_SRC.nice, obs?.late?.linked ? 'Your notes link uncomfortable days with late meals.' : 'Late, heavy meals are a common trigger for discomfort.'));

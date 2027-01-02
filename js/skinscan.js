@@ -12,7 +12,7 @@
 //
 // Every threshold below is an engineering setting chosen on synthetic images [J]. None has been checked against a
 // dermatologist or an instrument; they decide whether a scan is steady enough to show, not what the skin is like.
-import { poseCheck, lightStats, lightCheck, similarLight, faceFrame, ZONES, SIGNS, pictureGrain, unreadSigns, GRAIN_TEXT } from './skincheck.js';
+import { poseCheck, lightStats, lightCheck, similarLight, faceFrame, ZONES, SIGNS, pictureGrain, unreadSigns, signsFor, GRAIN_TEXT } from './skincheck.js';
 import { thumb, motion } from './scalp.js';
 import { scoreOf, isHeld } from './skinheld.js';
 
@@ -21,7 +21,7 @@ export const FACE_SCAN = Object.freeze({
   minGapMs: 250,    // kept looks at least this far apart
   dupMax: 0.1,      // mean grey difference (0–255) on a 64×64 grid of raw pixels under which a look repeats the last video frame
   stillMax: 6,      // mean grey difference between consecutive looks above which the face or phone is moving
-  sharpMin: 0.6,    // mean |Laplacian| (grey levels) in the cheek patches below which there is no fine detail (blur, smeared lens)
+  sharpMin: 1,      // mean |Laplacian| (grey levels) in the cheek patches below which there is no fine detail (blur, smeared lens)
   glareMax: 0.04,   // share of face pixels clipped to white above which there is glare (the whole face over L* 95 is "too bright")
   zonesMin: 5,      // of 7 zones need enough skin pixels in every look; fewer means hair, a hand or glasses cover the face
   spreadMax: 25,    // a reading that differs by more than one 25-point band between looks is withheld for that zone
@@ -34,7 +34,7 @@ export const FACE_SCAN_NOTES = Object.freeze([
   'minGapMs: 250 ms keeps the looks from being one moment caught three times [J]',
   'dupMax: 0.1 of 255 is far below sensor noise between two real frames, so only a repeated (byte-identical) frame falls under it [J]',
   'stillMax: 6 of 255, the same value as the scalp scanner\'s stillness check (js/scalp.js CUT.stillMax) [J]',
-  'sharpMin: 0.6 grey levels was set on synthetic faces; it needs checking on real phone frames [J]',
+  'sharpMin: 1 grey level, set on 154 real faces and checked on 53 more (31 Dec 2026): none of the 207 is refused as it is; blurred by 4 pixels, 92 in 100 are. The old 0.6 was the level of rounding noise and refused nobody. Photos, not phone video: check on a phone [J]',
   'glareMax: 4% clipped, the same as the existing "too bright" rule in js/skincheck.js lightCheck [J]',
   'zonesMin: 5 of 7 zones, so one zone lost to hair is tolerated but a covered half-face is not [J]',
   'spreadMax: 25 points, one display band (Low / Some / Medium / High) [J]',
@@ -165,7 +165,7 @@ export function aggregate(looks = []) {
 
 /** Said before the scan and kept on the camera screen: the skin check cannot tell a mask, glasses or a hand from skin, so it
  *  asks (31 Dec 2026; made-up covered faces all got a full result). */
-export const CLEAR_FACE = 'No glasses or mask. Hair and hands off your face.';
+export const CLEAR_FACE = 'No hat, glasses or mask. Hair and hands off your face.';
 
 /** Only a good outcome may be saved, trended or used for suggestions. */
 export const canSave = o => !!o && o.ok === true && !!o.zones;
@@ -245,7 +245,7 @@ export function resultLines(zones) {
   }
   const top = SIGNS.filter(s => best[s.id]).sort((a, b) => best[b.id].v - best[a.id].v).slice(0, 3);
   const note = unreadSigns(zones).length ? [GRAIN_TEXT.fine] : [];
-  if (!top.length) return note.length ? note : ['Nothing stood out in this scan.'];
+  if (!top.length) { const h = heading(zones); return [h === NOTHING ? `${NOTHING} in this scan.` : `${h}.`, ...note]; }
   return [...top.map(s => `${s.label}: most on the ${where(best[s.id].id)}.`), ...note];
 }
 
@@ -275,6 +275,16 @@ export function workAreas(zones, max = 3) {
     if (best) out.push(best);
   }
   return out.sort((a, b) => b.value - a.value).slice(0, max);
+}
+const NOTHING = 'Nothing stood out', listed = xs => (xs.length > 1 ? `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}` : xs[0]);
+/** The result's heading. "Nothing stood out" only when every view was read in every part of the face that was seen: a
+ *  reading that is missing (dim light, a deep skin tone, grain, looks that disagreed) is unknown, not clear (1 Jan 2027). */
+export function heading(zones) {
+  if (workAreas(zones).length) return 'Areas to work on';
+  const rows = Object.entries(zones || {}).filter(([, z]) => z?.scores), miss = VIEWS.filter(v => !rows.length || rows.some(([id, z]) => signsFor(id).includes(v.id) && !Number.isFinite(z.scores[v.id])));
+  if (!miss.length) return NOTHING;
+  const names = listed(miss.map(v => v.label.toLowerCase())), none = unreadViews(zones);
+  return `${names[0].toUpperCase()}${names.slice(1)} could not be read${miss.every(v => none.includes(v)) ? '' : ' everywhere'}`;
 }
 /** A scan in one line, from the same findings as the result pages, so the Skin page and History never say something else. */
 export const shortLine = zones => workAreas(zones).map(a => `${a.name}, ${a.where.toLowerCase()}`).join(' · ') || resultLines(zones)[0];

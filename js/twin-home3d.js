@@ -7,6 +7,7 @@
 //   paintTwin()      on every Home render; cheap when nothing changed
 import * as L from './twin-look.js';
 import * as V from './twin-motion.js';
+import { previewOn } from './ownerpreview.js';
 
 let X = null, box = null, T = null, G = null, F = null, H = null, body = null, shell = null, human = null, start = null, pics = null, loading = null, failed = false, shot = '', sheet = null;
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -68,9 +69,9 @@ export function initTwin3d(ctx) { X = ctx; box = document.getElementById('twinSt
 // Without 3D the tags still sit in the right place: the same points on a plain body, as shares of the stage.
 const FLAT = { shoulderL: [.66, .23], shoulderR: [.34, .23], elbowL: [.70, .37], elbowR: [.30, .37], handL: [.76, .46], handR: [.24, .46], hipL: [.58, .49], hipR: [.42, .49], kneeL: [.58, .70], kneeR: [.42, .70], ankleL: [.58, .92], ankleR: [.42, .92], thighL: [.59, .59], thighR: [.41, .59], shinL: [.58, .80], shinR: [.42, .80], armL: [.68, .30], armR: [.32, .30], foreL: [.73, .42], foreR: [.27, .42], neck: [.5, .17], chest: [.5, .27], upper: [.5, .33], belly: [.5, .41], head: [.5, .08] };
 function tags() {
-  const t = box.querySelector('#twinTags'); t.innerHTML = sigs.map((s, i) => { const [x, y] = FLAT[s.spots[0][0]] || [.5, .4]; return `<button type="button" class="tw-tag" data-tw3="${esc(s.id)}" data-kind="${s.kind}" style="left:${x * 100}%;top:${y * 100}%" aria-label="${esc(`${s.name}. ${s.line}`)}"><i>${ICON[s.icon]}</i><span>${esc(s.name)}</span></button>`; }).join('');
+  const t = box.querySelector('#twinTags'); const at = L.spread(sigs.map(s => FLAT[s.spots[0][0]] || [.5, .4])); t.innerHTML = sigs.map((s, i) => { const [x, y] = at[i]; return `<button type="button" class="tw-tag" data-tw3="${esc(s.id)}" data-kind="${s.kind}" style="left:${x * 100}%;top:${y * 100}%" aria-label="${esc(`${s.name}. ${s.line}`)}"><i>${ICON[s.icon]}</i><span>${esc(s.name)}</span></button>`; }).join('');
 }
-function follow(view, yaw, J) { const t = box.querySelector('#twinTags'); let prev = []; for (const s of sigs) { const el = t.querySelector(`[data-tw3="${CSS.escape(s.id)}"]`); if (!el) continue; const p = L.spotsOf(s, J).map(q => G.onPicture(view.vp, q.at, yaw)).sort((a, b) => b.front - a.front)[0]; let y = p.y; const x = p.x + (p.x >= .5 ? .2 : -.2); /* beside the place, never over it */ for (const q of prev) if (Math.abs(q[0] - x) < .3 && Math.abs(q[1] - y) < .075) y = q[1] + .075; prev.push([x, y]); el.style.left = `${(Math.max(.16, Math.min(.84, x)) * 100).toFixed(1)}%`; el.style.top = `${(y * 100).toFixed(1)}%`; } }
+function follow(view, yaw, J) { const t = box.querySelector('#twinTags'); const put = []; for (const s of sigs) { const el = t.querySelector(`[data-tw3="${CSS.escape(s.id)}"]`); if (!el) continue; const p = L.spotsOf(s, J).map(q => G.onPicture(view.vp, q.at, yaw)).sort((a, b) => b.front - a.front)[0]; put.push([el, [Math.max(.16, Math.min(.84, p.x + (p.x >= .5 ? .2 : -.2))), p.y]]); /* beside the place, never over it */ } L.spread(put.map(q => q[1])).forEach(([x, y], i) => { put[i][0].style.left = `${(x * 100).toFixed(1)}%`; put[i][0].style.top = `${(y * 100).toFixed(1)}%`; }); }
 export function paintTwin(force = false) {
   if (!box || !X) return; const S = X.S(), o = opts(), next = L.onHome(L.signalsFor(S, o)), b = L.bodyFor(S), key = JSON.stringify([X.who(), b, wearOf(S), next.map(s => [s.id, s.line, s.spots])]);
   if (key === drawnKey && !force) return; drawnKey = key; sigs = next; tags(); const now = key;
@@ -97,7 +98,7 @@ export function openTwin(first = '') {
     ${all.length ? `<ul class="tw-list">${all.map(s => `<li><button type="button" data-tws="${esc(s.id)}" data-kind="${s.kind}"><i>${ICON[s.icon]}</i><span><b>${esc(s.name)}</b><span class="small">${esc(s.line)}</span></span></button>${s.ask ? `<div class="chip-wrap" role="group" aria-label="${esc(s.name)}">${[['L', 'Left'], ['R', 'Right'], ['', 'Both']].map(([k, n]) => `<button type="button" class="mchip ${(s.side || '') === k ? 'on' : ''}" aria-pressed="${(s.side || '') === k}" data-twside="${esc(s.id)}" data-side="${k}">${n}</button>`).join('')}</div>` : ''}</li>`).join('')}</ul>` : ''}
     ${gaps.length ? `<p class="small muted" style="margin:0">Not checked yet: ${esc(gaps.join(', '))}.</p>` : ''}
     <div class="btn-row"><button type="button" class="ghost" data-tws="#hurt">Something hurts</button><button type="button" class="ghost" data-tws="#why">Why today?</button></div>
-    ${minor ? '' : `<div class="btn-row"><label class="${face ? 'ghost' : 'cta'} tw-file">${face ? 'Change my photo' : 'Add my photo'}<input type="file" id="twFile" accept="image/*" capture="user" hidden></label>${face ? '<button type="button" class="ghost" data-tws="#del">Delete my face</button>' : ''}</div><p class="small muted" id="twFaceNote" role="status" style="margin:0">Your face stays on this phone.</p>`}
+    ${minor ? '' : `<div class="btn-row"><label class="${face ? 'ghost' : 'cta'} tw-file">${face ? 'Change my photo' : 'Add my photo'}<input type="file" id="twFile" accept="image/*" hidden></label>${face ? '<button type="button" class="ghost" data-tws="#del">Delete my face</button>' : ''}</div><p class="small muted" id="twFaceNote" role="status" style="margin:0">Your face stays on this phone.</p>${face ? '' : '<p class="small muted" style="margin:0">Use a clear photo of your face, looking straight.</p>'}`}
     ${face ? `<div class="chip-wrap" role="group" aria-label="Hair">${HAIR.map(([k, n]) => `<button type="button" class="mchip ${wear === k ? 'on' : ''}" aria-pressed="${wear === k}" data-twwear="${k}">${n}</button>`).join('')}</div>` : ''}
     ${minor || b.neutral === 'stage' ? '' : `<label class="small tw-neutral"><input type="checkbox" id="twNeutral" ${set.neutral ? 'checked' : ''}> <span>Use a neutral body</span></label>`}
     <p class="small muted" style="margin:0">A likeness, not a scan.</p></div>`);
@@ -117,6 +118,12 @@ async function findFace(bmp) {
   const hit = await F.locate(bmp.width, bmp.height, draw, c => p.landmarks(c, 'IMAGE')), c = hit?.canvas, bad = hit ? F.problem(hit.points, c.width, c.height) : 'none'; if (bad) return { bad };
   const k = F.crop(c, hit.points, c.width, c.height, make), picture = await new Promise(ok => k.canvas.toBlob(ok, 'image/webp', 0.9)); c.width = c.height = 1; return { kept: picture && { picture, at: k.at, look: k.look, saved: Date.now() } };
 }
+/* One Scan (js/onescan-ui.js) may offer its face picture, 1 Jan 2027: read first, kept only after the member's yes. Adults only. */
+export const canTakeFace = () => !!X && !L.minorOf(X.S()) && !previewOn() /* somebody else's view: their face never lands on the owner's Twin */, hasFace = () => mine();
+/** A canvas → { who, kept } | { bad }. Nothing is stored here. */
+export async function readFaceFrom(canvas) { if (!canvas?.width || !canTakeFace()) return { bad: 'none' }; const who = X.who(); F ||= await import('./twin-face.js'); const r = await findFace(canvas); return r.kept ? { who, kept: r.kept } : { bad: r.bad || 'none' }; }
+/** Stores what readFaceFrom gave, for the same person only. → true when it is stored. */
+export async function keepFace({ who, kept } = {}) { if (!kept || !canTakeFace() || X.who() !== who) return false; await (await import('./twin-store.js')).saveFace(who, kept); faceOf = null; shot = ''; loadFace().then(() => paintTwin(true)); return true; }
 export async function addFace(file) {
   const note = t => { const n = document.getElementById('twFaceNote'); if (n) n.textContent = t; }; if (L.minorOf(X.S())) return false; const who = X.who(); note('Making your twin…'); let bmp = null;
   try { if (!(await engine())) throw new Error('engine'); bmp = await createImageBitmap(file, { imageOrientation: 'from-image' }); const { bad, kept } = await findFace(bmp); if (bad) { note(SAY[bad]); X.toast(SAY[bad]); return false; } if (!kept || X.who() !== who) return false; // another account signed in meanwhile

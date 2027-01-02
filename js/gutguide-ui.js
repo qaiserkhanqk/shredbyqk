@@ -3,6 +3,7 @@
 // S.gutGuide.ticks (foods tapped in) through toggle(); the plate is not saved: it is a place to try ideas.
 import { ensureCss } from './move-ui.js';
 import * as G from './gutguide.js';
+import { may } from './food-names.js';
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const DAY = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
@@ -58,7 +59,7 @@ export function openGutGuide({ doc = globalThis.document, S = {}, save = () => {
       <h3 id="ggFermH">Fermented foods</h3>
       <ol class="gg-week" aria-label="Days this week with a fermented food">${wk.days.map((d, i) => `<li class="${wk.fermentDays.includes(d) ? 'on' : ''}${d === today ? ' today' : ''}${d > today ? ' later' : ''}"><span class="gg-dot" aria-hidden="true"></span><span>${DAY[i]}</span><span class="sr">${wk.fermentDays.includes(d) ? 'had one' : d > today ? 'still to come' : 'none'}</span></li>`).join('')}</ol>
       <div class="gg-chips" role="group" aria-label="Fermented food today">${G.FERMENTED.map(f => `<button type="button" class="gg-chip" data-gg="tick" data-kind="ferment" data-id="${f.id}" aria-pressed="${tappedToday.has(`ferment:${f.id}`)}">${esc(f.name)}</button>`).join('')}</div>
-      <p class="av-muted gg-fine">${fermToday ? 'Done for today.' : 'One a day is plenty: dahi with lunch or a glass of lassi.'} In a small trial, more fermented food went with a more varied microbiome (<a href="https://doi.org/${G.SOURCES.wastyk2021.doi}" target="_blank" rel="noopener">Wastyk 2021</a>). Achar isn't counted: most shop pickles aren't live-fermented and are very salty.</p>
+      <p class="av-muted gg-fine">${fermToday ? 'Done for today.' : 'One a day is plenty' + (may(S)('dairy') ? ': dahi with lunch or a glass of lassi.' : '.')} In a small trial, more fermented food went with a more varied microbiome (<a href="https://doi.org/${G.SOURCES.wastyk2021.doi}" target="_blank" rel="noopener">Wastyk 2021</a>). Achar isn't counted: most shop pickles aren't live-fermented and are very salty.</p>
     </section>
 
     <section class="gg-card" aria-labelledby="ggFibreH">

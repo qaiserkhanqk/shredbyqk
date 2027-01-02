@@ -21,6 +21,7 @@ import * as N from './nutrition.js';
 import { gather as beautyInputs } from './beauty/focus.js'; // the Skin page's own reading of the food log (31 Dec 2026)
 import { on as calorieFree } from './nocal.js';
 import { healthFlagsOf } from './health-profile.js';
+import { foodFlags } from './nutrition-conditions.js';
 import { e1rm } from './bests.js';
 import { RULES } from './bloods-rules.js';
 import { brainSignal } from './trainload.js';
@@ -523,7 +524,7 @@ export function gather(S, opts = {}) {
     else if (s.retestDue) ignored.push({ key: s.key, why: `${s.label} from ${s.at} is due a retest: shown but not used to change the plan until a new result is in` });
   }
   // Medicines that change heart rate: heart-rate and HRV rules are switched off for this person.
-  const hrMeds = !!(health.betaBlockers || health.bpMeds);
+  const said = foodFlags(S), hrMeds = !!(health.betaBlockers || health.bpMeds || said.has('bpMeds') || said.has('betaBlockers')); // typed or on a reminder too (1 Jan 2027)
   if (hrMeds) for (const k of ['hrv', 'rhr']) if (out[k]) { delete out[k]; ignored.push({ key: k, why: 'not used: you take medicine that changes heart rate' }); }
   // Sources switched off in Settings → What the brain uses.
   // Support for low mood is never switched off [J] (domaintrain, 2026-12-10): turning check-ins off as a brain source stops

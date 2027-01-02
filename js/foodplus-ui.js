@@ -12,7 +12,7 @@ export function initPlus(api) { A = api; registerCustom(); }
 /** Your own foods (quick adds, labels, recipes) are products: register them so the log can look them up after a reload. */
 export function registerCustom() { for (const p of A.F().custom || []) N.registerProduct(p); }
 const custom = () => (A.F().custom ||= []);
-function keepCustom(p) {
+export function keepCustom(p) {
   custom().unshift(p); N.registerProduct(p);
   // Old quick adds no one logs any more can go; labels and recipes stay until deleted.
   const quick = custom().filter(x => x.kind === 'quick'), used = new Set(A.F().log.map(e => e.ref?.id));

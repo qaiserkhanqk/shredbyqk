@@ -15,9 +15,10 @@
 // Pure functions: no DOM, storage or clock. Screen: js/clip-mark-ui.js. Tests: tests/clip-mark.test.mjs.
 
 export const LEARN_VERSION = 'learn/1';
-export const AREAS = { training: 'Training', rehab: 'Injury rehab', performance: 'Performance Lab' };
+export const AREAS = { training: 'Training', rehab: 'Injury rehab', performance: 'Performance Lab', posture: 'Posture', moves: 'Movement', face: 'Face', hair: 'Hair' };
+const SCAN = ['posture', 'moves', 'face', 'hair'], PICTURES = ['face', 'hair']; // 1 Jan 2027: the scan areas, rules in js/clip-scan.js
 /** Which part of the app a recording came from (the recorder's own kind: js/diagnostics.js meta.kind). */
-export const areaOf = kind => (kind === 'form' || kind === 'bodymap' ? 'training' : kind === 'rom' ? 'rehab' : kind ? 'performance' : null);
+export const areaOf = kind => (kind === 'form' || kind === 'bodymap' ? 'training' : kind === 'rom' ? 'rehab' : SCAN.includes(kind) ? kind : kind ? 'performance' : null);
 
 const EYE = new Set(['count', 'flag', 'choice']);     // a person can see these
 const TOOL = new Set(['measure']);                    // these need a goniometer, tape, timer or other tool
@@ -77,12 +78,13 @@ export function cleanReps(x) {
 /** The whole record for one clip. Throws without a consenting adult: there is no path that saves around it. */
 export function record({ id, at, person, kind, session, answers = [], truths = [], readings = [], marker = 'coach', source = 'camera', file = null, allFaults = false }) {
   if (!person?.agreed || !person?.adult || !/^P\d{2,6}$/.test(person.code || '')) throw new Error('No consent, no record');
+  if (PICTURES.includes(kind) && person.pictures !== true) throw new Error('No yes to pictures, no record');
   const area = areaOf(kind); if (!area) throw new Error('Unknown recording');
   const keys = new Set(answers.map(a => a.key));
   // A fault the app missed has no answer to correct: it is added with missed: true.
   const t = truths.filter(x => keys.has(x.key) || x.missed === true);
   const { ua, ...meta } = session?.meta || {}; // the phone's browser string is not needed and could help identify someone
-  return { v: LEARN_VERSION, id, at, person: person.code, side: sideOf(person.code), area, kind, source, ...(file && person.video ? { file: { size: file.size || null, type: clean(file.type) || null } } : {}),
+  return { v: LEARN_VERSION, id, at, person: person.code, side: sideOf(person.code), area, kind, source, ...(person.fair === true ? { fair: true } : {}) /* said yes to testing, not to training */, ...(file && person.video ? { file: { size: file.size || null, type: clean(file.type) || null } } : {}),
     ...(allFaults ? { allFaults: true } : {}), marker, answers, truths: t, readings, session: { meta, frames: session?.frames || [] } };
 }
 
@@ -119,10 +121,11 @@ export const withdraw = (records, code) => records.filter(r => r.person !== code
 
 /** The file for training. Lifting clips also carry the label tools/eval-motion-real.mjs already reads. */
 /** removed: codes taken off this phone, so the training folder drops their earlier clips too (tools/clip-mark-import.mjs). */
-export function exportPack(records = [], people = [], at = null, removed = []) {
-  const ok = new Set(people.filter(p => p.agreed && p.adult).map(p => p.code));
-  const clips = records.filter(r => ok.has(r.person)).map(r => ({ ...r, label: r.kind === 'form' ? liftLabel(r) : null }));
-  return { v: LEARN_VERSION, at, clips, people: [...new Set(clips.map(c => c.person))].map(code => ({ code, side: sideOf(code) })), removed: [...removed] };
+export function exportPack(records = [], people = [], at = null, removed = [], pictures = []) {
+  const ok = new Map(people.filter(p => p.agreed && p.adult).map(p => [p.code, p]));
+  const clips = records.filter(r => ok.has(r.person) && (!PICTURES.includes(r.kind) || ok.get(r.person).pictures === true)).map(r => ({ ...r, label: r.kind === 'form' ? liftLabel(r) : null }));
+  return { v: LEARN_VERSION, at, clips, people: [...new Set(clips.map(c => c.person))].map(code => { const p = ok.get(code); return { code, side: sideOf(code), ...(p.fair === true ? { fair: true } : {}), ...(p.pictures === true ? { tone: p.tone, hair: p.hair } : {}) }; }), removed: [...removed],
+    ...(pictures.length ? { pictures: pictures.filter(x => ok.get(x.person)?.pictures === true && clips.some(c => c.id === x.clip && c.person === x.person)) } : {}) }; // pictures: [{ clip, person, view, data }]
 }
 /** → { file, exercise, reps, faults } or null when the rep count was not settled by a person. */
 export function liftLabel(r) {

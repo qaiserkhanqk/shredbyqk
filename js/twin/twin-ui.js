@@ -255,7 +255,7 @@ let practiceOff = null, wanted = 0, shown = false;
  *  person last chose is not changed; brainLeave puts it back. Start gets the focus once and nothing starts by itself. */
 function showPractice(box) {
   const due = Date.now() - wanted < 60000; wanted = 0; if (!due) return; // [J] a shortcut held up by the phone lock for over a minute is forgotten
-  applyView('brain'); shown = true;
+  applyView('brain'); shown = true; const row = box.closest('#brainRest'); if (row) row.open = true;
   const go = box.querySelector('#twp-go'), card = go?.closest('[data-twin-practice]'); if (!card) return;
   const land = () => card.scrollIntoView({ block: 'center' });
   go.focus({ preventScroll: true }); land();
@@ -268,7 +268,7 @@ export function brainCard(host) {
   practiceOff?.(); practiceOff = null;
   // 23 Dec 2026 (ease): the attention practice sits in Brain Optimisation, with the other brain tasks. It used to hang
   // under both views and made Mental Health a screen longer.
-  const box = document.getElementById('mindBrain') || document.getElementById('brain');
+  const box = document.querySelector('#brainRest .fold-body') || document.getElementById('mindBrain') || document.getElementById('brain'); // 1 Jan 2027: with the other practice, where that row is drawn
   if (!box || !bodyReviewOn(host.S)) return;
   practiceOff = mountPractice(box); showPractice(box);
 }

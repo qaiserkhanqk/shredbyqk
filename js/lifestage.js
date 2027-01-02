@@ -164,6 +164,30 @@ export function dropLifeStage(profile, source) {
   if (profile.breastfeedingFrom && source in profile.breastfeedingFrom) { const { [source]: _, ...rest } = profile.breastfeedingFrom; profile.breastfeedingFrom = rest; profile.breastfeeding = Object.values(rest).some(Boolean); ch = true; }
   return ch;
 }
+/* ---------- After "Delete all cycle data" (QK, 1 Jan 2027: ask her then) ----------
+ * What only Cycle had said moves to its own place ('kept'), so every limit stays until she answers, starting Cycle again
+ * cannot end it silently, and Home can end it. An urgent hold is a separate record and is never touched here. */
+export const keptStages = p => STAGES.filter(k => p?.lifeStageFrom?.kept?.[k] === true);
+/** The answers only Cycle gave: what the question before deleting is about. Changes nothing. */
+export function onlyInCycle(S) {
+  const p = S?.profile, c = p?.lifeStageFrom?.cycle; if (!p || (!c && !p.breastfeedingFrom?.cycle)) return [];
+  const probe = { ...p, lifeStageFrom: { ...p.lifeStageFrom }, breastfeedingFrom: { ...p.breastfeedingFrom } }; dropLifeStage(probe, 'cycle');
+  const rest = lifeStage({ ...S, profile: probe });
+  return STAGES.filter(k => (c?.[k] === true || (k === 'breastfeeding' && p.breastfeedingFrom?.cycle === true)) && !rest[k]);
+}
+/** Cycle's record was deleted: what only it had said is kept. Returns those answers. */
+export function keepAfterDelete(S, at = Date.now()) {
+  const p = S?.profile; if (!p) return [];
+  const ask = onlyInCycle(S), old = keptStages(p), quietWas = p.quietUntil;
+  if (ask.length) setLifeStage(p, 'kept', Object.fromEntries(STAGES.map(k => [k, ask.includes(k) || old.includes(k)])), at);
+  dropLifeStage(p, 'cycle');
+  if (p.stageChange) { p.stageChange = Object.fromEntries(Object.entries(p.stageChange).filter(([, v]) => v?.by !== 'cycle')); if (!Object.keys(p.stageChange).length) delete p.stageChange; }
+  if (lifeStage(S).pregnant) { if (quietWas == null) delete p.quietUntil; else p.quietUntil = quietWas; } // kept, so not ended
+  return ask;
+}
+/** Her "Remove". The paused calorie cut stays paused until she restarts it. */
+export function removeKept(S, at = Date.now()) { const p = S?.profile; if (!p) return false; noteCutHold(p, lifeStage(S), at); const ch = dropLifeStage(p, 'kept'), l = lifeStage(S); if (!l.pregnant) delete p.pregSeen; if (!l.postpartum) { delete p.ppFrom; delete p.birthSince; } return ch; }
+
 /** Neutral words for why products are left out: never calls someone who is only trying "pregnant". */
 export function productReason(ls) {
   if (!ls?.avoidProducts) return null;

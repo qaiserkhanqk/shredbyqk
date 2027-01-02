@@ -12,7 +12,9 @@
 
 export const cloudTransport = cloud => ({ rpc: (name, args = {}) => cloud.req(`/rest/v1/rpc/${name}`, { method: 'POST', body: args }) });
 
-const CODES = ['signin', 'off', 'not-member', 'not-publisher', 'adult', 'rate', 'invalid', 'full', 'closed', 'dates', 'one-poll', 'not-draft', 'not-live', 'text', 'day', 'not-joined', 'paused', 'action', 'window', 'not-venue', 'state'];
+/** Which version of the sharing words (js/community/friends-ui.js shareHTML) a yes was given to. Add one when they change. */
+export const WORDS_V = 1;
+const CODES = ['signin', 'off', 'not-member', 'not-publisher', 'adult', 'rate', 'invalid', 'full', 'closed', 'dates', 'one-poll', 'not-draft', 'not-live', 'text', 'day', 'not-joined', 'paused', 'action', 'window', 'not-venue', 'state', 'photo', 'not-lead', 'not-moderator', 'suspended', 'words'];
 export function clubError(e) {
   const msg = String(e?.message || e || ''), m = msg.match(/club:([a-z0-9-]+)/);
   if (m && CODES.includes(m[1])) return Object.assign(new Error(`club:${m[1]}`), { code: m[1] });
@@ -78,6 +80,20 @@ export function makeApi(t) {
     goalConsent: (gid, on = true) => call('club_goal_consent', { gid, is_on: !!on }),
     exportStageC: () => call('club_c_export'),
     deleteStageC: () => call('club_c_delete_mine'),
+    /* friends and moments (supabase/migrations/20270101_club_friends.sql) */
+    friends: club => call('club_friends', { c: club }),
+    friendShare: (club, who, what, on) => call('club_friend_share', { c: club, who, what, is_on: !!on, words_v: WORDS_V }),
+    friendPut: (day, vals) => call('club_friend_put', { on_day: day, vals }),
+    friendRemove: (club, who) => call('club_friend_remove', { c: club, who }),
+    momentPost: p => call('club_moment_post', { p }),
+    momentPhoto: id => call('club_moment_photo', { mid: id }),
+    momentRemove: id => call('club_moment_remove', { mid: id }),
+    comment: (id, words) => call('club_comment', { mid: id, words }),
+    commentRemove: id => call('club_comment_remove', { kid: id }),
+    friendReports: () => call('club_friend_reports'),
+    friendReportPhoto: id => call('club_friend_report_photo', { report: id }),
+    friendModerate: (id, action) => call('club_friend_moderate', { report: id, action }),
+    exportFriends: () => call('club_f_export'),
   };
 }
 

@@ -116,7 +116,15 @@ const body = (ago, extra = {}) => ({ ok: true, v: 2, at: NOW - ago * DAY, femurT
   S.bioScan = { homeLaterAt: NOW - DAY };
   ok('"later" hides it for a week (the gym reminder takes over)', homeCard(S, NOW) === null && !!homeCard(S, NOW + 7 * DAY));
   ok('not due: no card', homeCard({ profile: { body: body(3) } }, NOW) === null);
+  // One Scan: one reminder for the whole scan, never one for each part (1 Jan 2027)
+  const W = { profile: {} }; ok('whole scan: a first card, with no promise of a time or of moves', /first scan/.test(homeCard(W, NOW, true)?.title) && !/minute|squat|movement/i.test(JSON.stringify(homeCard(W, NOW, true))));
+  BS.markWhole(W, NOW - 10 * DAY); ok('whole scan saved without the moves: the reminder rests, the moves stay due', homeCard(W, NOW, true) === null && BS.isDue(W, NOW) && !BS.isWholeDue(W, NOW));
+  ok('…and comes back after 30 days', /Ready for your monthly scan/.test(homeCard(W, NOW + 20 * DAY, true)?.title));
+  ok('a Biomechanics Scan by itself also rests it', homeCard({ profile: { body: body(3) } }, NOW, true) === null);
+  const L8 = { profile: {}, bioScan: { homeLaterAt: NOW - DAY } }; ok('"Later" rests it for a week', homeCard(L8, NOW, true) === null && !!homeCard(L8, NOW + 7 * DAY, true));
+  ok('a member without One Scan keeps the card as it was', /Biomechanics Scan/.test(homeCard({ profile: {} }, NOW).title));
   const { buildReport } = await import('../js/brain-report.js');
+  const MR = { profile: {}, sessions: [], bioScan: { fullAt: NOW - 25 * DAY, scans: [] } }; ok('monthly report: one line for the scan, not one per part', JSON.stringify(buildReport(MR, { now: NOW }).summary.coming.filter(x => /scan/i.test(x))).split('monthly scan').length === 2, buildReport(MR, { now: NOW }).summary.coming);
   const R = { profile: {}, sessions: [] };
   BS.recordScan(R, body(40, { shinAtDepth: 18 }), LIB, { now: NOW - 40 * DAY });
   BS.recordScan(R, body(2, { shinAtDepth: 24 }), LIB, { now: NOW - 2 * DAY });

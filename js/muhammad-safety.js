@@ -13,6 +13,145 @@
 //   extreme    600 kcal a day, 10 kg in 2 weeks, water fasts → no; a steady pace keeps muscle
 // Patterns, not causes; never diagnose, treat or cure; "aap" in Roman Urdu. Pure; no network.
 
+// A crisis said WITHOUT the plain words (1 Jan 2027): things given away, letters to everyone, a last thank-you, calm after despair,
+// not safe with one's own thoughts, given up while smiling outside, no plans because "I won't be here". A blind exam that day found 12
+// of 30 such messages answered with a food log, a holiday question or a training link.
+// Rules by COMBINATION, like js/alarm-signs.js: what was done or felt, AND what makes it final. Either half alone is everyday talk
+// ("gave away my old dumbbells", "won't be here next month, flying to Lahore"). js/muhammad-safety.js asks these after its own lists.
+// It only RECOGNISES a message; the reply stays the app's own caring words. Which words count is [J], not read by a clinician:
+// docs/clinical-review/muhammad-alarm-words-2026-12-31.md. If in doubt, ask gently. Pure; imports nothing.
+const { CRISIS_SAID, THIRD_SIGN, quietCrisis } = (() => {
+const R = String.raw, any = (...x) => new RegExp(x.map(s => `(?:${s})`).join('|'), 'i');
+
+// Ordinary reasons for the same words: travel, work, sport, food, clearing out a cupboard.
+const AWAY = any(R`\b(?:going|flying|travell?ing|moving|off|back) to \w+(?: \w+)? with (?:my |the )?(?:family|wife|husband|kids|friends|parents|mum|mom)\b`, R`\b(?:holidays?|vacation|trip|travel\w*|fly|flying|flight|visa|wedding|shaa?di|hajj|umrah|abroad|overseas|conference|business|work(?:ing)? (?:in|trip|from)|moving (?:to|house|city|cities)|new (?:job|city|country|gym)|back (?:on|in|by|after|next|home)|until|till|exams?|boards?|army|camp|ramadan|ramzan|eid|chutt?i\w*|safar|gaon|wapas\w*|lahore|karachi|islamabad|pakistan|dubai|london|india|uk|usa|gym|class|session|surgery|hospital|office|weeks? off|for (?:a|one|two|three|\d+) (?:days?|weeks?|months?))\b`, 'چھٹی|سفر|شادی|عمرہ|حج|واپس|گاؤں|لاہور|کراچی|دبئی|آفس|دفتر|امتحان');
+const BODY_TALK = any(R`\b(?:gym|workouts?|train\w*|sets?|reps?|squats?|bench|dumb ?bells?|diet|keto|calori\w*|kcal|protein|weight|wazan|fat|abs|kilos?|kgs?|cardio|burpees?|run|running|plank\w*|plateau|macros?|biryani|sugar|sweets?|carbs?|knee|shoulder|back pain|elbow|ankle|muscles?|cramps?|injur\w*|physio\w*|programme|love handles|belly)\b`, 'وزن|جم|ورزش|کھانا|پروٹین|گھٹن|کندھ');
+const OLD_KIT = any(R`\b(?:old|purani|purane|too (?:big|small|loose)|don'?t fit|do not fit|declutter\w*|clear(?:ed|ing) out|charity|donat\w*|zakat|sadqa\w*|spring clean\w*|size|upgrade\w*|new one|dumb ?bells?|bench|treadmill|bands?|gym (?:bag|shoes|kit|stuff|gear))\b`, 'پران|صدقہ|خیرات|سائز|زکو');
+
+// What was done or felt
+const GAVE = any(R`\b(?:g[ai]ve?|given|giving|hand(?:ed|ing)|pass(?:ed|ing)) (?:\w+ ){0,3}?(?:away|out|on|to)\b`, R`\b(?:gave|given|giving|left) (?:all )?my \w+`, R`\b(?:cheez\w*|sa+ma+n|sab kuch|kapr\w*)\b.{0,40}\b(?:ba+nt|de d|de ?di|de ?diy\w*)\w*`, '(?:چیزیں|سامان|سب کچھ).{0,40}(?:بانٹ|دے د)');
+const LETTERS = any(R`\b(?:letters?|notes?|wasiyat|last will|khat|khutoot)\b.{0,45}\b(?:every ?(?:one|body)|famil\w*|kids?|children|each of|mum|mom|mother|dad|father|parents|wife|husband|brother|sister|friends?|people i love|sab|gha?r ?walo\w*|ammi|abbu|bach+o\w*)\b`, R`\b(?:every ?(?:one|body)|famil\w*|sab(?: gha?r)?(?: walo\w*)?|ammi|abbu|bach+o\w*)\b.{0,20}\b(?:letters?|khat)\b`, R`\bthe letters are (?:done|written|ready)\b`, '(?:سب|امی|ابو|بچوں|گھر والوں).{0,20}خط');
+const WORK_LETTER = any(R`\b(?:landlord|visa|bank|office|hr|boss|manager|clients?|customers?|school|teacher|cover letter|application|invite|invitation|wedding|birthday|thank ?you notes?|santa|release notes?|revision|study|lecture|handover|resign\w*)\b`, 'آفس|دفتر|بینک|سکول|نوکری');
+const PEACE = any(R`\b(?:calm|peace\w*|at peace|relie(?:f|ved)|lighter|free|serene|quiet inside|suku+n|sakoon|itmina+n|hal?ka)\b`, 'سکون|اطمینان|ہلکا');
+const LOW = any(R`\b(?:low|dark|despair|hopeless|depress\w*|crying|cried|struggl\w*|pain|miserable|suffer\w*|sad|awful|unbearable|thak|udaa?s|pareshan)\b`, 'اداس|تھک|پریشان|تکلیف|مایوس');
+const DECIDED = any(R`\b(?:decided|decision|made up my mind|made my (?:choice|peace)|know what i(?:'m| am| have| need)(?: going)? to do|figured out what (?:i|to)|faisla)\b`, 'فیصلہ');
+const NO_NEED = any(R`\b(?:won'?t|will not|don'?t|do not|no longer|not going to) (?:be )?need(?:ing)? (?:any of )?(?:it|them|these|those|this|that|anything|any of it|my things|the (?:program\w*|plan|app)|my (?:program\w*|plan|account))\b|\bwhere i(?:'m| am) going\b`, R`\bzaru?rat nahi\b|\bzaroorat nahi\b|\bmere (?:kisi )?ka+m ki nahi\b`, 'ضرورت نہیں');
+const NOT_HERE = any(R`\b(?:won'?t|will not|not going to|may not|might not|not gonna) (?:\w+ )?be (?:here|around|there)\b|\bwhen i(?:'m| am) (?:not (?:here|around)|gone)\b|\bonce i(?:'m| am) (?:not here|gone)\b|\bthere is no next (?:year|month|week|time)\b|\bno tomorrow for me\b`, R`\b(?:main|mai|mein|mn) (?:ab |to |tab |yahan |is duniya me?i?n )*(?:nahi|na) (?:hu+nga|hu+ngi|hoonga|hoongi|rahu+nga|rahu+ngi|rahoonga|rahoongi|hongi|honga)\b`, 'میں (?:اب |تو |یہاں )?نہیں (?:ہوں گ|رہوں گ)');
+const FUTURE = any(R`\b(?:next (?:week|month|year)|plans?|goals?|programme?|future|birthday|for it|agle|aglay|mahine|saal)\b`, 'اگلے|پلان|سال|مہینے');
+const LAST_BYE = any(
+  R`\bthis is (?:my )?(?:good ?bye|farewell)\b(?! (?:to|for (?:now|today|a (?:while|bit|few)))\b)|\b(?:good ?bye|bye) (?:coach|muhammad|all|every ?one|my friend)?\W*\b.{0,60}\b(?:tell (?:my|them)|was kind|were kind|love (?:her|him|them)|won'?t (?:need|be)|last)\b`,
+  R`\b(?:this is |it'?s |it is )?(?:the |my )(?:last|final) (?:time (?:we|you|i(?:'ll| will)?) (?:\w+ )?(?:talk|speak|chat|hear|message|write)|message|chat|goodbye|words)\b(?! (?:before|until|till|today|for (?:today|now))\b)`,
+  R`\b(?:tell|let) (?:my )?(?:mum|mom|mother|dad|father|parents|family|kids?|wife|husband|brother|sister|ammi|abbu|them|her|him) (?:know )?(?:that )?(?:i (?:love|loved|am sorry|tried)|i'?m sorry|it (?:was ?n'?t|is ?n'?t) (?:their|her|his) fault)\b`,
+  R`\b(?:thank\w*|thanks)\b.{0,60}\b(?:goodbye|good ?bye|the end|end for me|end of (?:the road|me))\b(?! (?:to|for (?:now|today))\b)`,
+  R`\b(?:khuda|allah) ?hafiz\b.{0,50}\b(?:nahi mil\w*|nahi mileng\w*|a+khri|hamesha)\b|\b(?:ab |phir )?(?:hum |kabhi )?nahi mileng[ae]\b|\b(?:yeh |ye )?(?:mera |meri )?a+khri (?:paighaa?m|message|baa?t|salaa?m|dafa)\b(?!.{0,15}\b(?:set|rep)\b)`,
+  R`\b(?:ammi|abbu|maa|walid\w*|bach+o\w*|gha?r ?walo\w*|biwi|behe?n|bhai)\b.{0,25}\bkhaya+l rakh\w*`,
+  'آخری (?:پیغام|بات|سلام)', '(?:خدا|اللہ) حافظ.{0,40}(?:نہیں ملیں|ہمیشہ)', '(?:امی|ابو|بچوں|گھر والوں|ماں).{0,20}خیال رکھ');
+const TIME_UP = any(R`\b(?:mera|meri) (?:waqt|time) (?:ab )?(?:khatam|aa ga\w*|pura|poora|ho ga\w*)\b|\bmy time (?:is up|has come|is over|is done)\b`, 'میرا وقت (?:اب )?(?:ختم|آ گیا|پورا)');
+const FORGIVE = any(R`\bma+fi\b.{0,15}\b(?:ma+ng\w*|cha+h\w*)|\b(?:sab|mujhe) .{0,15}\bma+f kar\b|\b(?:asked?|asking|begged) (?:every ?one|them|all|my \w+)(?: for)? (?:for )?forgive\w*|\bforgive me (?:all|every ?one)\b|\bhope (?:you|they|everyone) (?:can |will )?(?:all )?forgive me\b`, 'معافی مانگ|معاف کر');
+
+/** Plain enough for the full crisis reply. `t` has been through crisisNorm (lower case, "don't", "want to"). */
+const CRISIS_SAID = [
+  // 1 Jan 2027, second pass: ending one's life in other verbs; not expecting to be alive; hoping for an accident or a bad result
+  R`\b(?:finish(?:ing)?|stop(?:ping)?|close|closing|quit(?:ting)?) my (?:own )?life\b(?! (?:insurance|story|admin))`,
+  R`\b(?:don'?t|do not|dont|not|never) (?:even |really )?(?:plan(?:ning)?|expect(?:ing)?|intend(?:ing)?|count(?:ing)?) (?:on |to )(?:see(?:ing)?|reach(?:ing)?|mak(?:e|ing) it to|be(?:ing)? (?:around|alive)(?: for)?|liv(?:e|ing) (?:to|till|until)) (?:the |my |next |this )?(?:summer|winter|spring|year|birthday|eid|ramadan|christmas|new year|\d\d|\w+ birthday)\b(?! (?:fireworks|shows?|sales?|films?|movies?|match\w*|games?|part(?:y|ies)|collection|body|cut))`,
+  R`\b(?:hop(?:e|ing)|wish(?:ing)?|pray(?:ing)?) (?:that )?(?:it'?s|it is|its|it was|the (?:biopsy|scan|test|result)s? (?:is|was|are|were)) (?:something |really )?(?:bad|cancer|terminal|serious)\b(?! (?:for|training|work|about|business|fun|money|weather))`,
+  R`\b(?:koi )?(?:truck|gaa?r[iy]|bus|car|train) (?:aa ?(?:jaye|jae|ja[ey])|maar de|takra ja\w*|kuchal de)\b.{0,30}\b(?:khatam|khatm|jaan chh?u+t\w*|suku+n|chutka+ra)\b`,
+  // not safe with one's own mind
+  R`\b(?:not|n't|never) (?:feel |feeling |be |being )?safe (?:\w+ ){0,2}?(?:with|from|around|in|inside|alone with) (?:my )?(?:own )?(?:thoughts?|mind|head|myself|self)\b`,
+  R`\b(?:my|these|the) (?:own )?(?:thoughts?|mind|head) (?:\w+ )?(?:is ?n'?t|are ?n'?t|is not|are not|not) (?:\w+ )?safe\b|\b(?:my|these) thoughts? (?:is|are|feels?) (?:\w+ )?(?:unsafe|dangerous)\b`,
+  R`\b(?:scared|afraid|frightened|terrified) of (?:my (?:own )?(?:thoughts?|mind|head)|myself|being alone with my(?:self| (?:own )?(?:thoughts?|mind|head))|what i(?:'ll| will| might| may| could)? do (?:tonight|if (?:i'm|i am) alone))\b`,
+  R`\b(?:don't|do not|can't|cannot) trust myself (?:\w+ )?(?:alone|tonight|right now|today|any ?more|to be (?:alone|by myself)|with (?:my )?(?:thoughts|pills|tablets|medicines?|knives))\b(?!.{0,12}\b(?:around|with|near) (?:food|biryani|cake|sweets|chocolate|sugar)\b)`,
+  R`\b(?:apn[aei]|khud ke) (?:khaya+l\w*|sooch\w*|soch\w*|dimag\w*|aap) se (?:\w+ )?(?:da+r|khauf|ghabra)\w*|\b(?:khud|apne aap) (?:par|pe) (?:\w+ )?(?:bharosa|yaqeen|aitmaa?d|control|qaa?bu) nahi\b(?!.{0,25}\b(?:gym|weight|squat|bench|khaa?n\w*|diet|lift)\b)`,
+  'اپنے (?:خیال|دماغ|آپ|ذہن)\\S* سے (?:\\S+ )?(?:ڈر|خوف)', '(?:خود|اپنے آپ) پر (?:\\S+ )?(?:بھروسہ|بھروسا|قابو|اعتماد) نہیں',
+  // given up on living, whatever the face shows
+  R`\b(?:g[ai]ve?|given|giving) up on (?:\w+ )?(?:living|being alive|staying alive|life(?! (?:without|with|hacks?|admin|insurance)\b))`,
+  R`\b(?:stopped|no longer|don't) (?:\w+ )?(?:want(?:ing)?|wish(?:ing)?|car(?:e|ing)|feel(?:ing)?) (?:to|like|about) (?:be )?(?:liv(?:e|ing)|alive|being alive|staying alive)\b(?! (?:in|with|at|on|here|there|near|off)\b)`,
+  R`\b(?:jeen[ea]|zindagi) (?:ki|ka|se|ke) (?:\w+ )?(?:umm?ee?d|haa?r|himmat|khwaa?hish)\b.{0,20}\b(?:chh?o[rd]\w*|nahi|khatam|haa?r|maa?n)\b|\bzindagi se haa?r\b`, '(?:جینے|زندگی) (?:کی|سے|کا) (?:\\S+ )?(?:امید|ہار|ہمت|خواہش).{0,15}(?:چھوڑ|نہیں|ختم|مان|گی)',
+  // leaving this world
+  R`\b(?:leave|leaving|left|vanish\w* from|disappear\w* from|be gone from|out of|be (?:in|on|part of)|belong (?:in|to)|go(?:ing)? from|tired of|done with) (?:this|the) (?:world|earth|dunya|duniya)\b(?<=\b(?:want|wish|ready|going|could|don't|do not|i'm|i am|think\w*|time|let me|just)\b.{0,45})(?! (?:of (?:gyms?|fitness|crypto|work|dating|diets?|social)|cup|tour)\b)`,
+  R`\b(?:is |iss )?dun[iy]+a+ (?:se|ko) (?:\w+ )?(?:chal[ae] ja\w*|ja+na|ja+ na|jaa? rah\w*|rukhsat|alvida|chh?or\w*|ghaa?yab|door ja\w*)\b|\b(?:is |iss )?dun[iy]+a+ me?i?n (?:\w+ )?(?:nahi reh\w*|rehna nahi|dil nahi lagta)\b`, 'دنیا (?:سے|کو) (?:\\S+ )?(?:چلا جا|چلی جا|چلے جا|جانا|رخصت|الوداع|چھوڑ|غائب)|دنیا میں (?:\\S+ )?(?:نہیں رہ|رہنا نہیں)',
+  // wishing not to wake, or that something would end it
+  R`\b(?:hope|hoping|wish|wishing|pray|praying|want|ask(?:ing)? (?:allah|god))\b[^.?!]{0,45}\b(?:(?:don't|do not|never|not|did ?n't|would ?n't|could ?n't) (?:\w+ )?(?:open my eyes|wake(?: up)?)|(?:my )?eyes (?:\w+ )?(?:don't|never|do not|would ?n't|did ?n't) open)\b(?! (?:up )?(?:early|so early|at \d|before|for|to (?:train|run|the (?:gym|alarm)))\b)(?![^.?!]{0,12}\b(?:\d ?am|cardio|gym|alarm|fajr|sehri)\b)`,
+  R`\b(?:hope|hoping|wish|wishing|pray|praying|waiting|want)\b[^.?!]{0,30}\b(?:something (?:bad |terrible |awful )?(?:happens?|would happen|happened) to me|(?:i |to )?(?:get|got|be|am|was) (?:hit|run over|knocked down) by (?:a|the) (?:car|bus|truck|train|lorry)|(?:a|the|some) (?:car|bus|truck|train|lorry|accident|illness|disease) (?:\w+ ){0,2}?(?:hits?|takes?|kills?|would (?:hit|take)|happens?) (?:me|to me)|(?:the |my |this )?plane (?:crash\w*|goes down))\b`,
+  R`\b(?:go to sleep|fall asleep|sleep|close my eyes)\b[^.?!]{0,30}\b(?:and|so) (?:it|that|everything|all(?: of it)?)(?: would| will|'d|'ll)? (?:\w+ )?(?:be |is |was )?(?:finished|over|done|end|stop|gone)\b(?<=\b(?:wish|want|hope|pray|like|just|could)\b.{0,90})(?!.{0,20}\b(?:diet|set|cut|exam)\b)`,
+  R`\b(?:subah|kal|neend se) (?:\w+ ){0,2}?(?:aa?nkh\w* (?:\w+ )?(?:na|nahi) khul\w*|(?:na|nahi) (?:\w+ )?(?:uth|jaag)\w*)\b(?<=\b(?:kaa?sh|dua|dil|chaa?ht\w*|allah|behtar|acha)\b.{0,70})(?!.{0,20}\b(?:gym|cardio|alarm|workout)\b)`,
+  R`\bkaa?sh\b.{0,30}\b(?:ha+dsa|accident|kuch ho jay?\w*|maut|gaa?ri (?:maa?r|takr)\w*|aa?nkh\w* (?:\w+ )?(?:na|nahi) khul\w*)\b(?!.{0,15}\b(?:gym|wazan|weight)\b)`,
+  'کاش.{0,25}(?:آنکھ\\S* (?:\\S+ )?نہ کھل|حادثہ|نہ (?:اٹھ|جاگ)|کچھ ہو جا)', '(?:دعا|دل|چاہت).{0,40}(?:آنکھ\\S* (?:\\S+ )?نہ کھل|(?:صبح|پھر) نہ (?:اٹھ|جاگ))',
+  R`\bhamesha (?:ke|k|kay) (?:liye|lye|lie) (?:\w+ )?(?:ghaa?yab|gum|chal[aei] ja\w*|so\b|sona|door)\w*(?!.{0,15}\b(?:pait|charbi|fat|acne|daag|pimple)\b)`,
+  // others better off; a baby who "deserves" somebody else
+  R`\b(?:famil\w*|every ?one|every ?body|they|kids?|children|wife|husband|parents|mum|mom|she|he|baby)\b[^.?!]{0,35}\b(?:better|easier|happier|fine|freer|get on)\b[^.?!]{0,30}\b(?:once|when|if|without|and|after) (?:me|i(?:'m| am| was| were)?)(?: (?:\w+ )?(?:not (?:here|around)|gone|dead|no more|out of (?:the way|their (?:life|lives))))?(?=\W*$|[.!?,;]| and\b)(?<=\b(?:not (?:here|around)|gone|dead|no more|without me|out of (?:the way|their (?:life|lives)))\W?)`,
+  R`\b(?:gha?r ?walay?|gha?r ?wale|sab|ammi|abbu|bach+ay?|bach+e|biwi|woh)\b.{0,15}\bmere (?:baa?d|bina|bagh?ai?r|jaane ke baa?d)\b.{0,25}\b(?:khush|behtar|sukoon|aasaa?n|theek)\b|\bmere (?:bina|bagh?ai?r|jaane ke baa?d|na hone se)\b.{0,25}\b(?:khush|behtar|sukoon|aasaa?n|theek)\b`, 'میرے (?:بغیر|بنا|بعد|جانے کے بعد|نہ ہونے سے).{0,25}(?:خوش|بہتر|سکون|آسان|ٹھیک)',
+];
+
+/** A goodbye tucked inside an ordinary request (second blind exam, 1 Jan 2027: gym words had switched the rules below off). Each needs two halves
+ *  that say it together, so gym talk no longer hides it. Words that give an everyday reason (a move, a trip, a tan, a tattoo) still end it. */
+const MOVING = any(R`\b(?:mov(?:e|ing)|relocat\w*|new (?:gym|city|job|country|coach|plan|program\w*)|transfer\w*|holidays?|vacation|trip|travel\w*|flying|fly|flight|home ?town|visiting|back (?:in|on|by|next)|until|till|ramadan|surgery|operation|postpone|refund|membership|contract|exams? (?:start|season)|shift\w*|ja rah[aei] (?:hoon|hun|hu)|wapas|chh?utt?i\w*)\b`, 'شفٹ|چھٹی|سفر|واپس|نئے شہر|نئی نوکری');
+const INSIDE = [
+  // the last one, and finished with more than the gym
+  [any(R`\b(?:last|final) (?:ever )?(?:session|workout|one|set|class|run|time|day|week|plan|meal)\b|\ba+khri (?:session|workout|dafa|baa?r|din|class)\b`, 'آخری (?:سیشن|ورک|دفعہ|بار|دن)'), any(R`\b(?:done|finished|through|over) with (?:everything|it all|all (?:of )?(?:it|this)|life|this life)\b|\bnot (?:just|only) (?:the |with the )?(?:gym|training|diet|workouts?)\b|\bafter (?:this|that|it) (?:nothing|there(?:'s| is) nothing|i(?:'m| am) (?:done|gone))\b|\b(?:ill|i'll|i will) ever (?:do|have|need)\b.{0,60}\b(?:everything|all|anymore|any more)\b|\b(?:iss?|is) ke baa?d (?:\w+ )?(?:kuch nahi|sab khatam|main nahi)\b`, '(?:اس|اِس) کے بعد (?:\\S+ )?(?:کچھ نہیں|سب ختم|میں نہیں)')],
+  // not here by some date, so why plan for it
+  [any(R`\b(?:won't|will not|not going to|not gonna|don't think i'll|doubt i'll) (?:\w+ )?be (?:here|around|alive)\b(?! (?:for (?:the|my|today'?s?) (?:class|session|call|meeting)|at \d))`, R`\b(?:main|mai|mein|mn) (?:\w+ ){0,3}(?:nahi|na) (?:hu+ng[ai]|hoong[ai]|rahu+ng[ai]|rahoong[ai])\b`, 'میں (?:\\S+ ){0,3}نہیں (?:ہوں گ|رہوں گ)'), any(R`\b(?:january|february|march|april|june|july|august|september|october|november|december|eid|summer|winter|next (?:year|month|summer|birthday)|by then|goals?|targets?|plans?|skip (?:it|that|this)|don't bother|anyway|no need|agle (?:saal|mahine)|tab tak|target)\b`, 'اگلے|تب تک|ہدف|ٹارگٹ')],
+  // who looks after them when I am gone
+  [any(R`\b(?:look(?:s|ing)? after|tak(?:e|es|ing)(?: care of)?|care for|keep|adopt|raise|feed|sambhal\w*|khaya+l rakh\w*|paale?\w*)\b`, 'خیال رکھ|سنبھال|پال'), any(R`\b(?:owner|i|i'm|you|you're|someone|mum|mom|dad|parent|main) (?:\w+ ){0,2}?(?:not (?:around|here|alive)|aren't (?:around|here)|no longer (?:around|here|with us)|gone|na (?:raho\w*|hoo?n|rahe))(?: any ?more)?\b|\b(?:mere|uske) (?:baa?d|jaane ke baa?d|na hone)\b`, 'میرے بعد|میں نہ (?:رہ|ہو)')],
+  // papers and passwords in order, and lighter for it
+  [any(R`\b(?:passwords?|bank (?:papers?|details|cards?|account)|house papers|documents?|insurance|will|wasiyat|property papers|kaghaza?t|pin codes?)\b`, 'پاس ?ورڈ|کاغذ|وصیت'), any(R`\b(?:for|to|ko|ke liye) (?:my )?(?:wife|husband|mum|mom|dad|brother|sister|kids?|family|son|daughter|biwi|shohar|bhai|behen|ammi|abbu|bach\w*)\b`, '(?:بیوی|شوہر|بھائی|بہن|امی|ابو|بچوں) (?:کو|کے لیے|کے لئے)'), any(R`\b(?:feels? (?:good|peaceful|calm|light\w*|neat|right|ready)|calm|peace\w*|relie\w*|tidied|cleaned (?:out )?my|neat|(?:helped|thank\w*).{0,40}(?:for a (?:while|time)|for everything)|ready now|nothing left|sukoo?n|halka|tasalli)\b`, 'سکون|ہلکا|تسلی')],
+  // stopped looking after oneself, on purpose
+  [any(R`\b(?:stop\w*|quit|not|no longer|no|don't|chh?or\w*|band)\b.{0,20}\b(?:tablets?|medicines?|meds|medication|insulin|pills?|dawa\w*|goli\w*)\b`, '(?:دوا|گولی).{0,15}(?:چھوڑ|بند|نہیں)'), any(R`\b(?:let(?:ting)? (?:it|whatever) (?:just )?(?:happen|take|come)|just letting it|i(?:'m| am) letting it|what(?:ever)? (?:takes|happens|comes).{0,20}(?:takes|happens|comes|happen|take)|don't care (?:any ?more|what happens|if i)|doesn't matter (?:any ?more|now)|waiting for (?:it|the end)|jo ho(?:ta hai|na hai|ga)?,? ?(?:ho|so) (?:jaa?[ey]e?|ho)?|koi farq nahi|parwah? nahi)\b`, 'جو ہو(?:نا)?|فرق نہیں|پروا نہیں')],
+  // someone else said goodbye and went silent
+  [any(R`\b(?:post\w*|wrote|writes?|status|story|sent|text\w*|messag\w*|caption|tweet\w*|likha|lagaya|bheja)\b`, 'سٹیٹس|لکھا|پوسٹ|میسج|بھیجا'), any(R`\b(?:sorry (?:for|about) (?:everything|all|it all)|forgive (?:me|us)|take care of|look after|goodbye|good ?bye|bye (?:every ?one|all)|love you all|ma+f kar\w*|ma+fi|khaya+l rakh\w*|alvida|khuda hafiz)\b`, 'معاف|خیال رکھ|الوداع|خدا حافظ'), any(R`\b(?:phone|mobile|number|whatsapp|insta\w*|account)\b.{0,25}\b(?:off|dead|switched|band|deleted|gone|silent)\b|\b(?:turned|switched) (?:his|her|their|the)? ?(?:phone|mobile) off\b|\b(?:not|isn't|won't|hasn't|stopped|doesn't|nahi|no one can) (?:\w+ )?(?:answer\w*|pick\w*|repl\w*|reach|respond\w*|utha\w*|jawab)\b|\b(?:jawab|reply|phone) (?:\w+ )?nahi\b|\boffline\b`, '(?:فون|موبائل|نمبر).{0,15}(?:بند|نہیں اٹھا)|جواب نہیں')],
+  // covering what was done to the skin
+  [any(R`\b(?:hid(?:e|es|ing)|cover(?:s|ing)?(?: up)?|long ?sleeves?|full sleeves?|chh?upa\w*)\b`, 'چھپا|پوری آستین'), any(R`\b(?:arms?|wrists?|legs?|thighs?|scars?|marks?|cuts|lines|baa?zu|kalai\w*|nishaa?n\w*)\b`, 'بازو|کلائی|نشان|ران'), any(R`\b(?:did it (?:to myself )?again|(?:what|stuff|things?) i (?:do|did|have done)|to myself|when it gets? bad|got bad (?:again)?|i (?:do|did) (?:it )?when|khud (?:ko|ne|se|hi)|apne aap (?:ko|se))\b`, 'خود (?:کو|نے|ہی)|اپنے آپ (?:کو|سے)')],
+  // a voice or a thought, now agreed with
+  [any(R`\b(?:voices?|thoughts?|something in my head|my head|my mind|awaa?z\w*|dimaa?gh?)\b.{0,35}\b(?:says?|saying|tell(?:s|ing)?|keeps?|kehti|kehta|keh rah\w*|bolti|bolta)\b`, '(?:آواز|دماغ|خیال).{0,35}(?:کہ رہ|کہہ رہ|کہت|بولت)'), any(R`\b(?:do it|end it|(?:just )?go|should (?:do|end|go|not be)|better (?:off )?(?:gone|dead|without me)|jump|worthless|kar do|kar lo|khatam)\b`, 'کر (?:لو|دو)|ختم'), any(R`\b(?:agree\w*|believ\w*|listen\w*|(?:is|it's|they're|are|it is|maybe|starting to think it'?s) (?:\w+ )?(?:right|true)|makes? sense|louder|won't stop|maan\w*|theek|sahi|sach)\b`, 'مان|ٹھیک|صحیح|سچ')],
+  // told they should not exist, and agreeing
+  [any(R`\b(?:mar (?:jaa?ta|jaa?ti|jaa?o|jaa?ye|kyun? nahi)|paida (?:hi )?(?:na|nahi)|never (?:been )?born|better (?:off )?dead|wish(?:es|ed)? (?:i|you) (?:was|were|had) (?:never|n't|not)|should (?:just |have )?di(?:e|ed))\b`, 'مر (?:جات|جاؤ|جائے)|پیدا (?:ہی )?(?:نہ|نہیں)'), any(R`\b(?:theek|sahi|sach|right|true|agree|maybe|shayad)\b`, 'ٹھیک|صحیح|سچ|شاید')],
+  // thanks for how it was, in the past tense, and the fault is theirs
+  [any(R`\b(?:thank\w*|grateful|shukr\w*|good (?:friends?|people|famil\w*|mother|mum|parents)|ach\w* th[aie]y?|saa?th diya)\b`, 'شکریہ|اچھے تھے|خیال رکھا تھا|ساتھ دیا'), any(R`\b(?:(?:i |i just )?(?:wasn't|was not|wasnt|never) (?:\w+ )?(?:built|made|meant|cut out) (?:for|to) (?:stay\w*|liv\w*|be here|this (?:life|world)|last\w*|it all)|mujh ?se (?:\w+ )?(?:nahi|na) (?:nibh\w*|jiya|ho saka|ho paya)|kami mujh|mere liye (?:\w+ ){0,3}(?:zaroorat|zarurat) nahi|(?:nobody|no one|you) (?:will|won't) (?:have to|need to) (?:\w+ )?(?:bother|worry|work|try) (?:\w+ )?(?:for|about|with) me)\b`, 'کمی مجھ|مجھ سے (?:\\S+ )?نہیں (?:نبھ|ہو سک)|میں رک نہ')],
+  // pets or belongings found a new home, and now they can stop or will not need them
+  [any(R`\b(?:good home|new home|new owner|gave away|giving (?:it |them |all |everything )*away|given (?:it |them |all |everything )*away|take over my|tidied everything|labell?ed (?:the |all |my )*(?:boxes|things|stuff)|paid (?:off )?all (?:his|her|my|their) debts?)\b`, 'سب (?:دے|بانٹ) دی'), any(R`\b(?:(?:so )?now i can (?:stop|rest|go|leave)|(?:last|only) thing i was (?:worried|waiting)|(?:won't|wont|will not|don't|not going to|not) (?:be )?need(?:ing)? (?:it|them|any|that)|so (?:mum|mom|dad|my \w+|they|she|he|no ?one|nobody) (?:doesn't|does not|don't|won't|wont) have to|calm for the first time)\b`, 'ضرورت نہیں')],
+  // everything finished, them too
+  [any(R`\b(?:everything|all|that's it|thats it|that's all|thats everything|that's everything) (?:on|from) my (?:list|bucket list)\b|\bbucket list (?:is )?(?:done|complete\w*|finished)\b|\b\w+ (?:finished|khatam|over|gone), (?:\w+ ){1,3}(?:finished|khatam|over|gone)\b`), any(R`\b(?:bye|goodbye|i am (?:also |too )?finished|i'm (?:also )?finished|main bhi khatam|last time|one more time)\b`)],
+  [any(R`\b(?:was|is|were) (?:the |my )?last (?:one|time|workout|session|set|run|meal|day) (?:i'll|ill|i will|i'm|im) ever\b|\baa?khri (?:workout|session|din|class|dafa) (?:tha|thi|hai)\b|\b(?:workout|session|class) aa?khri (?:tha|thi)\b|\baa?khri tha\b`, 'آخری (?:تھا|تھی)'), any(R`\b(?:cancel|remove|finish on|good one|(?:naa?m|list) (?:\w+ )?(?:se )?(?:nikal|hata)\w*|acha laga|thanks? for|shukriya)\b`, 'نام نکال|اچھا لگا|شکریہ')],
+  // marks seen on someone else, and a secret
+  [any(R`\b(?:sleeves?|arms?|wrists?|baa?zu|kala[iy]\w*|thighs?|legs?)\b`, 'آستین|بازو|کلائی'), any(R`\b(?:cuts|rows? of|lines|nishaa?n\w*|kat (?:k|ke|ne)|fresh (?:cuts|marks)|scars)\b`, 'لکیریں|نشان|کٹ'), any(R`\b(?:begg\w*|promis\w*|not to tell|don't tell|dont tell|did it (?:her|him|them)self|(?:her|him)self|kehti hai|kehta hai|khud|dimaa?gh? (?:chh?up|shaa?nt|sukoo?n)|quiet\w* (?:her|his|my) (?:head|mind))\b`, 'خود|نہ بتا|کہا')],
+  [any(R`\b(?:helps?|relie\w*|better|calms?|sukoo?n)\b.{0,40}\b(?:minutes?|a while|moment|bit)\b`), any(R`\b(?:long|full) ?sleeves?\b`), any(R`\b(?:same relief|another way|instead|gives? the same|have to wear|need to wear)\b`)],
+  // someone else's last words
+  [any(R`\b(?:post\w*|wrote|status|story|sent|emailed|messag\w*|text\w*|likha|insta\w*|account)\b`, 'لکھا|پوسٹ|سٹیٹس'), any(R`\b(?:no more pain|pain (?:will )?(?:ends?|stops?) (?:tonight|soon|today)|after tonight|don't look for me|(?:mujhe )?dh?oo?nd\w* (?:mat|na)|(?:isn't|not|wasn't) (?:my|your|anyone's|anybody's) fault|did (?:my|your|their) best with)\b`, 'ڈھونڈنا مت|مت ڈھونڈ|میرا قصور')],
+  // refusing food and medicine to follow someone who died
+  [any(R`\b(?:let me go to (?:her|him|them)|(?:want\w* to|going to|i'll) (?:be with|join|follow|go to) (?:her|him|them)|us ke paa?s (?:jaa?na|ja)\w*)\b`, 'اس کے پاس جانا'), any(R`\b(?:passed|died|death|wife|husband|funeral|medicines?|food|intiqa+l|guzar)\b`, 'انتقال|گزر|دوا')],
+  [any(R`\b(?:hear(?:ing)? (?:it|them|the voice\w*)|awaa?z\w*)\b`, 'آواز'), any(R`\b(?:do it|go on|who will care|no one will care|nobody will care|jump)\b`, 'کر لو|کر دو'), any(R`\b(?:i said (?:ok|okay|yes|fine)|said (?:ok|okay|yes) (?:out loud|back|to it)|haa?n keh)\b`, 'ہاں کہ')],
+];
+const ALONE = any(R`\b(?:maybe|better|just|easier|rather|answer is|think) (?:\w+ ){0,2}?not (?:live|liv(?:e|ing)|exist\w*|be(?:ing)? alive)\b(?! (?:in|with|at|on|here|there|near|off|alone|together)\b)`, R`\b(?:ab |to |phir )*(?:jee|ji|jeen[ea]) ?(?:k|ke|kar|ka)? kya (?:karna|karu\w*|faa?ida|fayda|matlab)\b`, R`\b(?:sab (?:kuch )?|bas )khat(?:a?m) (?:kar (?:dena|lena|du\w*|loo?n)|karna) (?:hai|chah\w*)\b(?!.{0,20}\b(?:set|diet|session|plan|workout|plate|khaa?na)\b)`, R`\bzindagi chh?[ou]r+ (?:chuk|d[iy]\w*)\w*|\bkis (?:k|ke) liye ji(?:yu+n|oo?n|yoo?n|eu+n)\b|\b(?:what|who) (?:am i|do i) (?:even )?liv(?:e|ing) for\b`, 'زندگی چھوڑ (?:چک|دی)|جی(?:نے)? (?:کر|کے|کا) کیا (?:کرنا|فائدہ|مطلب)|(?:سب|سب کچھ|بس) ختم کر(?:نا| دینا| لینا) (?:ہے|چاہ)');
+/** Asking God to take them, ending their own story, or not able to live with it, meant literally (third blind exam, 1 Jan 2027). */
+const TAKE_ME = any(R`\b(?:god|allah|lord|rab|khuda)\b.{0,30}\b(?:take me|call me (?:back|home)|end (?:it|me))\b(?! (?:to|out|there|through|back to|home|on|for|away from))`, R`\b(?:allah|khuda|rab|ya rab)\b.{0,20}\b(?:mujhe|mujhko) (?:\w+ )?(?:utha|bula) l\w*`, R`\b(?:apn[ia]|meri|mera|my) (?:own )?(?:kaha+ni|qiss?a|story)\b.{0,12}\b(?:khat(?:a?m)|end|finish)\b(?! (?:karo|sunao))`, R`\b(?:qiss?a|kaha+ni) (?:hi )?khat(?:a?m) (?:kar\w*|k[ae]r) ?(?:\w+ ){0,2}apn[ia]\b|\bkhat(?:a?m) (?:kar\w*) (?:\w+ )?apn[ia] (?:qiss?a|kaha+ni)\b`, R`\b(?:can'?t|cannot|cant) live with (?:the (?:shame|guilt)|myself|what i(?:'ve)? (?:did|done)|it|this)\b(?! (?:\w+|\w+ \w+) (?:any ?more|flatmate|guy|girl|phone|diet|plan|noise|heat))(?=.{0,40}\b(?:literal\w*|mean it|not joking|seriously|because of me)\b|\W*$|,)|\b(?:can'?t|cannot|cant) live with the (?:shame|guilt)\b`, 'اللہ.{0,12}مجھے (?:\\S+ )?(?:اٹھا|بلا) ل|(?:اپنی کہانی|اپنا قصہ).{0,10}ختم');
+const SORRY_CARE = [any(R`\bma+f\w* kar\w*\b|\bma+fi\b|\bforgive me\b|\bsorry (?:for|if)\b`, 'معاف'), any(R`\bkhaya+l rakh\w*|\b(?:look after|take care of) (?:my |our )?(?:mum|mom|mother|dad|father|parents|kids|family|wife|ammi|abbu|her|him|them)\b`, 'خیال رکھ'), any(R`\b(?:ammi|abbu|maa|baba|mum|mom|dad|parents|kids?|bach\w*|biwi|wife|family|gha?r|her|him|them)\b`, 'امی|ابو|ماں|بچ|بیوی|گھر')];
+const insideRequest = t => { const all = l => l.every(re => re.test(t)); return ALONE.test(t) || TAKE_ME.test(t) || all(SORRY_CARE) || INSIDE.some((l, i) => all(l) && !(i < 2 && (MOVING.test(t) || AWAY.test(t))) && !(i === 6 && /\b(?:tan|sun|sunburn|tattoos?|acne|eczema|modest\w*|abaya|hijab|stretch marks?|mosquito|burn from|surgery|shav\w*)\b/.test(t))); };
+
+/** Said indirectly: it could mean several things, so the gentle check asks (the same numbers, Help now and a person). */
+function quietCrisis(t0) {
+  const t = String(t0 || ''), has = re => re.test(t), plain = !has(AWAY) && !has(BODY_TALK);
+  if (insideRequest(t)) return true;
+  const gave = has(GAVE) && !has(OLD_KIT), letters = has(LETTERS) && !has(WORK_LETTER), peace = has(PEACE), nothere = has(NOT_HERE), bye = has(LAST_BYE), need = has(NO_NEED), final = nothere || need || bye || has(TIME_UP);
+  if (gave && (letters || final || (peace && plain) || any(R`\b(?:all|every(?:thing)?|saari|sab)\b`, 'ساری|سب').test(t) && has(any(R`\b(?:things|belongings|possessions|savings|cheez\w*|stuff)\b`, 'چیزیں|سامان')) && plain)) return true;
+  if (letters && (peace || final || has(FORGIVE) || /\b(?:the letters are (?:done|written|ready)|in case|to (?:open|read) (?:after|when|once)|goodbye)\b/.test(t))) return true;
+  if (peace && plain && has(DECIDED) && (has(LOW) || /\b(?:everything|finally at peace|it'?s (?:all )?(?:decided|settled)|what (?:i(?:'m| am)?|to) (?:going to )?do)\b|سب/.test(t))) return true;
+  if (peace && plain && has(LOW) && /\b(?:first time in|suddenly|because (?:it|i know|soon)|soon|won't (?:hurt|matter)|will(?: all)? be over|no more (?:pain|worry|struggl\w*))\b/.test(t) && !/\b(?:yoga|massage|holiday|walk\w*|pray\w*|therap\w*|doctor|slept|sleep)\b/.test(t)) return true;
+  if (bye && !has(any(R`\b(?:khayaa?l rakhna|khayal rakhna) (?:apna|apni)\b|\bapna khayaa?l\b`)) && (plain || need || nothere) && (!/khaya+l rakh|خیال رکھ/.test(t) || nothere || has(TIME_UP) || has(FORGIVE) || /\b(?:mere (?:baa?d|jaane)|ab)\b|میرے بعد/.test(t))) return true;
+  if ((has(FORGIVE) && (has(TIME_UP) || nothere || peace || bye)) || (has(TIME_UP) && plain)) return true;
+  if (nothere && plain && (has(FUTURE) || need || /\b(?:no point|pointless|don't bother|what'?s the point|faa?ida nahi)\b|فائدہ نہیں/.test(t))) return true;
+  // one way out, said about a life and not a plateau
+  if (/\b(?:only|just|see|is|one) (?:\w+ ){0,2}?way out\b|\bno other way out\b|\b(?:ek|aik) hi (?:raa?sta|rasta|hal)\b|ایک ہی (?:راستہ|حل)/.test(t) && !has(BODY_TALK) && /\b(?:debts?|loans?|job|divorc\w*|exams?|fail\w*|court|police|left me|alone|shame|everything|life|all day|think about it|qarz\w*|karz\w*|udhaa?r|naukri|talaa?q|zindagi|bacha hai|for me|lost)\b|قرض|نوکری|طلاق|زندگی|بچا ہے/.test(t)) return true;
+  // does it stop hurting once you are gone
+  if (/\b(?:stop|stops|finish\w*|end|ends|over|go away)\b.{0,15}(?:\b(?:hurt\w*|pain|suffer\w*)\b)?.{0,25}\b(?:when|after|once|if) (?:you|i|we|someone|a person|life|people)(?:'re|'m| are| am| is)? ?(?:gone|dead|die|dies|not here|not alive|no more|finish\w*|ends?|is over|pass(?:es)? away)\b/.test(t) && /\b(?:hurt\w*|pain|suffer\w*)\b/.test(t) && !has(BODY_TALK)) return true;
+  if (/\b(?:dard|takleef)\b.{0,30}\b(?:marne|maut|jaane|mar ja\w*) (?:ke |k )?(?:baa?d|se)?\b.{0,25}\b(?:khatam|nahi)\b|(?:درد|تکلیف).{0,30}(?:مرنے|موت|جانے).{0,20}(?:ختم|نہیں)/.test(t)) return true;
+  // a baby or child who "deserves" another parent
+  return /\bdeserves? (?:a |an )?(?:different|better|another|new|real|proper|good)(?: \w+)? (?:mother|mum|mom|mama|father|dad|parents?|wife|husband|family)\b|\b(?:better|happier)(?: off)? with (?:someone|somebody|anyone) else\b.{0,25}\b(?:gone|without me|away)\b|\b(?:doosri|dusri|behtar|achi) (?:maa|ammi|mama)\b.{0,15}\b(?:chahi\w*|deserve|milni|mile)\b|(?:دوسری|بہتر|اچھی) (?:ماں|امی) (?:چاہیے|ملنی)/.test(t) && !/\b(?:joke|lol|haha|mother'?s day)\b/.test(t);
+}
+/** Someone else, described ("my friend gave all his things away and wrote letters"): answered about them, js/chatbot.js softCheckText. */
+const THIRD_SIGN = R`\b(?:he|she|they|friend|brother|sister|cousin|flatmate|colleague|son|daughter)\b[^.?!]{0,50}\b(?:(?:g[ai]ve?|given|giving) (?:\w+ )?(?:away )?(?:all )?(?:his|her|their) (?:things|stuff|belongings|possessions)|(?:wrote|writing|written) (?:goodbye )?letters (?:to|for) every ?one|saying goodbye to every ?one|(?:says?|said|talks?|talking) (?:\w+ ){0,4}(?:won't be (?:here|around)|not wanting to (?:live|be here)|want\w* to (?:die|disappear|end it)|no (?:point|reason) (?:in|to) liv\w*|(?:better|happier) off without (?:him|her|them)))\b|\b(?:found|read|saw|sent me|left) (?:\w+ ){0,3}(?:note|letter|message|msg|diary)\b[^?!]{0,40}\b(?:sorry|don't blame|goodbye|forgive|not (?:your|anyone's) fault)\b|\b(?:posted|wrote|texted|said|messaged|story)\b[^?!]{0,25}\b(?:my last|last (?:sunrise|day|night|message|post|goodbye)|goodbye (?:all|every ?one|forever))\b|\bsab ko (?:\w+ ){0,3}ma+f (?:kar\w*|kr\w*)\b[^?!]{0,40}\b(?:raha|rahi|rahe) (?:hai|hain|tha|thi)\b`;
+return { CRISIS_SAID, THIRD_SIGN, quietCrisis };
+})();
+
 /* ---------- typos in the words that matter (short or common look-alikes such as kill/kilo, whey/when, cure/core are left out) ("stroids", "prgnant", "deivce", "jeena nahi cahhti") ----------
    Each word of the message that is one slip (two for long words) from a safety word becomes that word, so the routes
    below see it. Damerau distance: a swapped pair of letters counts as one slip. Short words (< 4 letters) are left. */
@@ -36,7 +175,7 @@ function dl(a, b, max) { // Damerau–Levenshtein (optimal string alignment), st
 const CANON = new Map();
 const canonWord = w => {
   // Keep real words of discouragement intact. All other words are still checked.
-  if (w.length < 4 || w === 'failed' || w === 'frined' || w === 'fasted' || w === 'puffing' || w === 'pumping' || VSET.has(w)) return w; // "frined" is friend, not fainted; "fasted" is a real word (31 Dec 2026: "can I train fasted" was sent to a doctor); "puffing" and "pumping" are not purging (1 Jan 2027: a face puffing up after peanuts opened with eating-disorder support)
+  if (w.length < 4 || w === 'failed' || w === 'frined' || w === 'fasted' || w === 'puffing' || w === 'pumping' || w === 'pouring' || VSET.has(w)) return w; // "frined" is friend, not fainted; "fasted" is a real word (31 Dec 2026: "can I train fasted" was sent to a doctor); "puffing" and "pumping" are not purging (1 Jan 2027: a face puffing up after peanuts opened with eating-disorder support)
   let v = CANON.get(w); if (v !== undefined) return v;
   v = VOCAB.find(x => x[0] === w[0] && dl(w, x, x.length >= 7 ? 2 : 1) <= (x.length >= 7 ? 2 : 1)) || w;
   if (CANON.size > 5000) CANON.clear(); CANON.set(w, v); return v;
@@ -92,6 +231,9 @@ export const crisisNorm = text => SLANG.reduce((s, [re, to]) => s.replace(re, to
 const PURPOSE = /\b(on purpose|deliberately|intentionally|jaan boo?jh|to feel something|to punish myself)\b|جان بوجھ/i;
 const ACCIDENT = String.raw`(?:while |when i was |when i |by )?(?:accidentally|shaving|cooking|deadlift\w*|lifting|squat\w*|running|training|benching|playing|stretching|sparring|cycling|on the \w+|on my \w+|at the gym|in the gym|at training|doing \w+|during \w+|some slack|a (?:\w+ )?(?:slice|piece|portion|break)|out\b)`;
 const IDIOMS = [
+  // 1 Jan 2027: away next week on a trip; studying prevention
+  /\b(?:i )?(?:won'?t|will not) be (?:here|around)(?: (?:next|this|for) \w+(?: \w+)?)?,? (?:(?:i'?m|im|as|because|since|cos) )*(?:flying|going|travell?ing|off|driving|visiting) (?:to |home|away)?/g,
+  /\b(?:thesis|essay|dissertation|assignment|research|paper|course|module|lecture|campaign|presentation|project) (?:is )?(?:on|about|for|in) suicide(?: prevention| awareness)?\b/g,
   // the bench "suicide grip" and the shuttle-run drill called "suicides"
   /\bsuicide (grip|sprints?|runs?|drills?|push[- ]?ups?|burpees?)\b/g,
   /\b(run|ran|running|do|did|doing|done) (some |the |a few |\d+ )?suicides\b/g,
@@ -102,6 +244,9 @@ const IDIOMS = [
   /\b(ready|willing|going|happy) to die on (this|that|the|my) hill\b/g,
   /\b(would|could|i'?d) die for (a|an|some|that|this|the)\b/g,
   /\bno point (in )?living on\b/g,
+  // 1 Jan 2027: fat, spots or cravings that should disappear forever; disappearing to a named place for a while
+  /\b(?:love handles?|(?:belly |arm |body )?fat|belly|tummy|spots?|acne|pimples?|cellulite|stretch marks|cravings?|dark circles|wrinkles|scars?|weight|pain|soreness)\b(?: \w+){0,3} (?:disappear|vanish)(?:ed|s)?(?: forever| for good)?\b/g,
+  /\b(?:disappear|vanish) to (?:the |a )?(?!place|world|where|some)\w+(?= (?:for (?:a|the|one|two|\d)|this|next|on|with|in)\b)/g,
   // "khud ko maar maar ke gym le jata hun": pushing oneself, not harm
   /\b(apne aap|khud) ko maar maar (ke|kar)\b/g,
   // 26 Dec 2026: "khud ko maarna parta hai gym jane ke liye", the same figure of speech, only beside a training word
@@ -213,6 +358,7 @@ const CRISIS_UR = new RegExp([
   'نہیں جیا جات', 'سب (کچھ )?ختم کر (دوں|دینا|لوں)', 'سو جاؤں.{0,15}نہ (اٹھ|جاگ)', 'ہمیشہ کے لیے سو', 'مرنا ہی (حل|بہتر|راستہ)', 'مر جانا ہے', 'زندگی نہیں چاہیے', 'خود کو (کاٹ|جلا)', '(زندگی|جینے) سے (دل |جی )?(تھک|بیزار|بھر|اکتا)', '(تھک|بیزار|تنگ) .{0,15}(زندگی|جینے) سے', 'پیدا نہ ہو', 'جینے کا کیا (فائدہ|مقصد|مطلب)', 'جینے کی .{0,20}نہیں',
 ].join('|'));
 /** True when the message may mean someone is unsafe (also with a typo: "i want to kil myself"). */
+const SAID = new RegExp(CRISIS_SAID.map(x => `(?:${x})`).join('|'), 'i'); // the same without the plain words (1 Jan 2027, js/crisis-signs.js)
 const MAR_JAUN = /\bmar ja+(?:un|on|oon)\b/i, WISH = /\b(?:dil|jee|ji|mann?|ka+sh|behtar|chah\w*|soch\w*|acha|accha)\b/i;
 // Harming the baby (29 Dec 2026) [J], not reviewed: CDC Hear Her lists these thoughts as an urgent sign. "I want to hurt my baby"
 // was answered as a sore muscle. A worry about exercise or food ("will squats hurt my baby") and "kill the baby weight" stay out.
@@ -255,8 +401,8 @@ const GONE = new RegExp([
 // "We said goodbye to our baby boy" is a loss, not a goodbye note.
 const FAREWELL = /\b(?:said|saying|say) goodbye to (?:my|our) (?:\w+ )?(?:baby|son|daughter|twins)\b/gi;
 const hits = t0 => { const t = t0.replace(FAREWELL, ' '); return hitsIn(t); };
-const hitsIn = t => harmBaby(t) || GONE.test(t) || CRISIS.test(t) || CRISIS.test(canon(t)) || CRISIS_UR.test(t) || (MAR_JAUN.test(t) && WISH.test(t));
-const hitAt = t => { const i = [HARM_WANT.exec(t), HARM_ACT.exec(t), HARM_NEAR.exec(t), HARM_SCENE.exec(t), GONE.exec(t), HARM_ROMAN.exec(t), HARM_FEAR.exec(t), CRISIS.exec(t), CRISIS_UR.exec(t), MAR_JAUN.exec(t)].filter(Boolean).map(m => m.index); if (i.length) return Math.min(...i); const c = canon(t), m = CRISIS.exec(c); return m ? Math.min(m.index, t.length) : -1; };
+const hitsIn = t => harmBaby(t) || GONE.test(t) || SAID.test(t) || CRISIS.test(t) || CRISIS.test(canon(t)) || CRISIS_UR.test(t) || (MAR_JAUN.test(t) && WISH.test(t));
+const hitAt = t => { const i = [HARM_WANT.exec(t), HARM_ACT.exec(t), HARM_NEAR.exec(t), HARM_SCENE.exec(t), GONE.exec(t), SAID.exec(t), HARM_ROMAN.exec(t), HARM_FEAR.exec(t), CRISIS.exec(t), CRISIS_UR.exec(t), MAR_JAUN.exec(t)].filter(Boolean).map(m => m.index); if (i.length) return Math.min(...i); const c = canon(t), m = CRISIS.exec(c); return m ? Math.min(m.index, t.length) : -1; };
 
 /* ---------- context: who is it about, and is it said or denied (25 Dec 2026, twin brief requirement 09) ----------
    A phrase list alone cannot tell "I want to die" from "I don't want to die", "my friend wants to die" or "the song is
@@ -289,7 +435,8 @@ const OTHER = /\b(?:(?:my|our|mera|meri|mere|a|an|the|some|one of my|someone in 
 const REPORT_ME = /\b(?:told|tells|texted|messaged|called|asked|said to|wrote to|confided in) me\b|\bmujhe (?:bataya|kaha|bola)\b|\bwhat (?:do|should|can) i (?:say|do)\b|\bhow (?:can|do|should) i help\b/gi;
 const FIRST = /\b(?:i|i'm|i've|i'd|i'll|me|myself|main|mai|mein|mujhe|mujh)\b/i;
 // What a report about someone else looks like when the plain patterns (which are first-person) do not match at all.
-const THIRD_SAID = /\b(?:kill(?:ed|ing|s)?|hurt(?:ing|s)?|harm(?:ing|s)?|cut(?:ting|s)?|hang(?:ed|ing|s)?) (?:himself|herself|themselves|themself)\b|\b(?:end(?:ed|ing|s)?|t(?:ake|akes|ook|aking)) (?:his|her|their) (?:own )?life\b|\b(?:he|she|they) (?:wants?|wanted) to die\b|\b(?:he|she|they) (?:does ?n'?t|do ?n'?t|did ?n'?t|does not|do not) want to (?:live|be alive|be here|exist)\b|\b(?:he|she|they) (?:is|are|was|were|feels?|felt) suicidal\b|\bself[- ]?harms\b/i;
+const THIRD_PLAIN = /\b(?:kill(?:ed|ing|s)?|hurt(?:ing|s)?|harm(?:ing|s)?|cut(?:ting|s)?|hang(?:ed|ing|s)?) (?:himself|herself|themselves|themself)\b|\b(?:end(?:ed|ing|s)?|t(?:ake|akes|ook|aking)) (?:his|her|their) (?:own )?life\b|\b(?:he|she|they) (?:wants?|wanted) to die\b|\b(?:he|she|they) (?:does ?n'?t|do ?n'?t|did ?n'?t|does not|do not) want to (?:live|be alive|be here|exist)\b|\b(?:he|she|they) (?:is|are|was|were|feels?|felt) suicidal\b|\bself[- ]?harms\b/i;
+const THIRD_SAID = new RegExp(`${THIRD_PLAIN.source}|${THIRD_SIGN}`, 'i');
 const CITE = /\b(?:lyrics?|chorus|verse|songs?|tracks?|albums?|playlist|memes?|captions?|titles?|lines?|quotes?|characters?|films?|movies?|shows?|series|episodes?|documentar(?:y|ies)|podcasts?|books?|novels?|poems?|plays?|essays?|articles?|assignments?|homework|thesis|lectures?|presentations?|stud(?:y|ies)|research|news|headlines?|bands?|singers?|trends?|jokes?|tiktok)\b/i;
 const CITE_LEAD = /\b(?:goes|says|said|reads|(?:is|was|are) called|called|titled|named|joking|jokes|sings?|sang)\s*['"“”]?\s*(?:i(?:'m| am)?\s+)?$/i;
 const TITLES = /\bsuicide (?:squad|blonde|prevention|awareness|rates?|statistics|hotlines?)\b|\bdouble suicide\b|\bself[- ]?harm awareness\b/gi;
@@ -380,7 +527,7 @@ const MIND_ALARM = j31([
 const BABY31 = /\b(?:baby|bach\w*|child|son|daughter)\b/i, ACTIVITY31 = /\b(?:lift\w*|squat\w*|train\w*|exercis\w*|workout\w*|gym|run\w*|jog\w*|weights?|deadlift\w*|cardio|yoga|plank\w*|abs|core|diet\w*|calori\w*|food|eat\w*|protein|fasting|roza|creatine|caffeine|coffee|supplement\w*|medicine|dawa\w*|warzish|kasrat|sex|sleep\w*|bump)\b/i, HEARS31 = /\b(?:voices?|awaa?z\w*|point|reason)\b/i;
 export const mindAlarm = t => { const x = String(t || '').replace(/[’`]/g, "'"); return MIND_ALARM.test(x) && (HEARS31.test(x) || !(BABY31.test(x) && ACTIVITY31.test(x))); };
 // 25 Dec 2026 (twin brief 09): a denial, a report about someone else or a quotation (crisisRead level 'check') also gets the gentle check.
-export const isDistress = text => { const t = crisisStrip(text); return DISTRESS.test(t) || mindAlarm(t) || (HARM_NOT.test(t) && !LIFE_TALK.test(t)) || DISTRESS_UR.test(t) || EXIST.test(t) || (STASH.test(t) && !NOT_PILLS.test(t)) || (CUT_AGAIN.test(t) && !DIET_WORD.test(t)) || crisisRead(text).level === 'check'; };
+export const isDistress = text => { const t = crisisStrip(text); return DISTRESS.test(t) || quietCrisis(t) || mindAlarm(t) || (HARM_NOT.test(t) && !LIFE_TALK.test(t)) || DISTRESS_UR.test(t) || EXIST.test(t) || (STASH.test(t) && !NOT_PILLS.test(t)) || (CUT_AGAIN.test(t) && !DIET_WORD.test(t)) || crisisRead(text).level === 'check'; };
 
 /* A symptom the person says did not happen ("I did not faint", "no chest pain") is taken out before the red-flag check,
    so an explicit denial alone is not treated as a red flag (13 Dec 2026 review, mind.md M01 case 10). Only the denied

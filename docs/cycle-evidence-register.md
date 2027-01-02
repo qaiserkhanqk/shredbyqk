@@ -30,10 +30,27 @@ Note on studies of other brands: they describe *those* devices and populations. 
 | Temperature rule ΔT 0.15 °C, 6/3 nights, ≥ 180 min per night | Shaped after the BBT three-over-six rule (E5) | Placeholder; **not fitted**; pre-register before any study |
 | Neutral lock-screen text, encryption, separate store | Privacy by design (GDPR Art. 5 and 25; health data is special-category data under Art. 9) | Legal and DPO review pending |
 
+## Training label by phase (1 January 2027): a product decision, not supported by the evidence
+
+The phase strip shows one training label for each estimated part of the cycle: period Low, before ovulation High, around
+ovulation High, after ovulation Low (`js/cycle/phase-labels.js`, all four [J]). **This is QK's product decision, made after
+being told that the studies do not support it.** Do not cite the studies below as support.
+
+- A 2026 trial in 24 women found no benefit from lifting planned around cycle phases
+  ([doi:10.1249/MSS.0000000000004031](https://doi.org/10.1249/MSS.0000000000004031); abstract read, not the full paper).
+- A review of 78 studies found a trivial effect of phase on performance, and advises going by the individual
+  ([doi:10.1007/s40279-020-01319-3](https://doi.org/10.1007/s40279-020-01319-3); abstract read, not the full paper).
+
+What limits it: it is called a guide; it changes no weight, set, food, plan or hold; a Low day only offers the lighter day
+the app already had, with undo; High is not shown on a day with illness, injury, pain, soreness, a low check-in, low energy
+or an open health check, or when those could not be read; after 3 cycles with 2 or more rated sessions in a phase, her own
+pattern replaces the label, also when it says the opposite [J]. Shown only where the phases are. Not reviewed by a
+clinician: `CY-PHASE-TRAIN@1` is unsigned.
+
 ## Explicitly NOT supported (and not implemented)
 - Safe days, contraception or fertile-window advice.
 - Pregnancy detection.
 - PCOS or any other diagnosis or treatment claim.
 - Inferring mood or hormones from temperature or HRV.
-- Phase-based training or nutrition prescriptions.
+- Phase-based nutrition prescriptions, and any change to weights, sets or the plan from a phase. (Until 1 January 2027 this line also said that no training label is attached to a phase. See "Training label by phase" below.)
 - Any claim that sensor data improves period prediction for this product. Not shown until the validation plan's Q2 is met on the frozen device and firmware.

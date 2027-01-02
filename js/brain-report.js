@@ -13,7 +13,7 @@ import { sleepByWakeDay, pickSleepSource, moodByDay } from './daily-inputs.js';
 import { targets } from './nutrition.js';
 import { mindSessions } from './brain-signals.js';
 import { clockMin, clockSpread, hrvSeries, sleepNeed } from './health.js'; // the one clock-spread calculation, one HRV series, sleep by age (25 Dec 2026, twin brief 10 and 15)
-import { isDue as bioScanDue } from './bioscan.js';
+import { isWholeDue as bioScanDue } from './bioscan.js';
 import { monthStory } from './winstory.js';
 import { reportRecords } from './compevidence.js';
 import { periodFigures } from './rehab-period.js';
@@ -75,7 +75,8 @@ function form(S, mk) {
   return { checks: checks.length, goodReps: L.form, faults: found, fixed: fixed || null, correctives: corr || null };
 }
 function cardio(S, mk) {
-  const runs = (S.run?.log || []).filter(r => monthKey(r.at) === mk), km = runs.reduce((a, r) => a + (+r.km || 0), 0);
+  const gps = (S.runs || []).filter(r => r && !r.internal && !r.deleted && +r.distM > 0 && monthKey(r.at) === mk).map(r => ({ at: r.at, km: r.distM / 1000 })), had = new Set(gps.map(r => dk(r.at)));
+  const runs = [...gps, ...(S.run?.log || []).filter(r => monthKey(r.at) === mk && !had.has(dk(r.at)))], km = runs.reduce((a, r) => a + (+r.km || 0), 0);
   const cMins = (S.loads || []).filter(l => monthKey(l.at) === mk && /run|cardio|hyrox|bike|row|swim/i.test(l.kind || '')).reduce((a, l) => a + (+l.minutes || 0), 0);
   const rhr = Object.entries(S.health?.data?.daily?.resting_hr || {}).filter(([k]) => k.startsWith(mk)).map(([, v]) => +v.value).filter(Number.isFinite);
   if (!runs.length && !cMins && rhr.length < 7) return null;
@@ -235,7 +236,7 @@ export function buildReport(S, opts = {}) {
   if (!Object.keys(B).length) coming.push('No blood results yet: upload your last test, or book one, for tips based on your bloods');
   else if (dueB.length) coming.push(`${dueB.length === 1 ? `${dueB[0].label || dueB[0].id}: due a retest` : `${dueB.length} blood markers due a retest`}`);
   if (S.weakLinks?.active && Object.values(S.weakLinks.active).some(a => a.due)) coming.push('A camera re-check of your weak spot is due');
-  if (S.bioScan?.scans?.length && bioScanDue(S, now + 7 * DAY)) coming.push('Your monthly Biomechanics Scan: see what changed since last month');
+  if ((S.bioScan?.scans?.length || S.bioScan?.fullAt) && bioScanDue(S, now + 7 * DAY)) coming.push('Your monthly scan: compare it with last month');
   const lastLab = (S.lab || []).map(l => l.at || 0).sort().pop(); if (S.lab?.length && now - lastLab > 42 * DAY) coming.push('Time for your next Performance Lab test');
   // The month in one line.
   const bits = [];

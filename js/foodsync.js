@@ -122,7 +122,7 @@ export function foodWeekSummary(S0, now = Date.now()) {
   const S = coachView(S0);
   const f = S.food; if (!f?.log?.length) return f ? emptyWeek(S, now) : null;
   const weights = [...(f.weights || []), ...(S.scans || []).filter(s => s.weight).map(s => ({ at: s.at, kg: +s.weight }))];
-  const rep = weekReport({ log: f.log, water: f.water, steps: f.steps, weights, sessions: S.sessions || [], opportunities: S.opportunities, profile: S.profile || {}, rehab: !!S.rehab?.active, noSteps: (() => { try { return activityGate(S, { now }).steps === false; } catch { return true; } })(), now, incomplete: f.incomplete || {} }); // same days as the member sees (review 12 Dec 2026)
+  const rep = weekReport({ food: f, log: f.log, water: f.water, steps: f.steps, weights, sessions: S.sessions || [], opportunities: S.opportunities, profile: S.profile || {}, rehab: !!S.rehab?.active, noSteps: (() => { try { return activityGate(S, { now }).steps === false; } catch { return true; } })(), now, incomplete: f.incomplete || {} }); // same days as the member sees (review 12 Dec 2026)
   return {
     at: new Date(now).toISOString(), logged: rep.logged, enough: rep.enough,
     // Phase 5 (19 Dec 2026): which days the averages rest on (js/fooddays.js), for the coach and Muhammad.

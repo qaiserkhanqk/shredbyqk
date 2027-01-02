@@ -7,7 +7,10 @@ import { isMinor } from './beauty/profile.js';
 import { bestSide, dist, mid } from './angles.js';
 
 export const PARTS = Object.freeze([
+  // 1 Jan 2027 (QK: "with one scan, you get to know about your heart"). First, sitting and rested: the app reads saved pulses as resting ones (js/scores.js fitnessInputs), so never after the squats.
+  { id: 'heart', name: 'Pulse', go: 'vitals' },
   { id: 'stand', name: 'Posture', go: 'scan' },
+  { id: 'moves', name: 'Movement check' }, // the monthly Biomechanics Scan moves, when due and nothing holds them (js/app.js scanMovesOpen)
   { id: 'face', name: 'Face', go: 'skincheck' },
   { id: 'hair', name: 'Hair', go: 'scalp' },
 ]);
@@ -26,24 +29,29 @@ export const STAND = Object.freeze({
 /** Adults only, and only while the switch is on. */
 export const allowed = (S, on = true) => on === true && !isMinor(S || {});
 
-/** A new scan. hair: false when the scalp scanner is switched off on this phone. */
-export const create = ({ hair = true } = {}) => PARTS.filter(p => hair || p.id !== 'hair').map(p => ({ id: p.id, state: 'todo', why: '' }));
+/** A new scan. hair: false when the scalp scanner is switched off on this phone. moves: true only when the monthly moves are due and allowed. heart: true only when it is the phone's own member being scanned. */
+export const create = ({ hair = true, moves = false, heart = false } = {}) => PARTS.filter(p => (hair || p.id !== 'hair') && (heart === true || p.id !== 'heart') && (moves === true || p.id !== 'moves')).map(p => ({ id: p.id, state: 'todo', why: '' }));
 const part = (scan, id) => scan.find(p => p.id === id);
 /** The next part to run, or null when there is only the result left to show. */
 export const next = scan => scan.find(p => p.state === 'todo')?.id || null;
 /**
- * One part has ended. r: { ok } read and waiting for Save | { ok: false, why } not read | { closed } the person tapped ×.
+ * One part has ended. r: { ok } read and waiting for Save | { ok: false, why } not read | { closed } the person tapped × | { skipped } they tapped Skip: only this part is left out.
  * Closing, losing the camera or leaving the app (halt) ends the run: parts not reached yet are offered on the result
  * instead of opening another camera.
  */
 export function settle(scan, id, r = {}) {
   const p = part(scan, id); if (!p || p.state !== 'todo') return scan; // it has already ended: a late tap or answer changes nothing
-  p.state = r.ok ? 'ready' : 'again'; p.why = r.ok || r.closed ? '' : String(r.why || 'This part wasn\'t clear enough.');
+  p.state = r.ok ? 'ready' : 'again'; p.why = r.ok || r.closed || r.skipped ? '' : String(r.why || 'This part wasn\'t clear enough.'); p.refused = r.refused === true; // refused: the scan looked and said no, not a camera that failed
   if (r.closed || r.noCamera || r.halt) for (const q of scan) if (q.state === 'todo') { q.state = 'again'; q.why = r.noCamera ? p.why : ''; }
+  if (id === 'stand' && !r.ok) { const m = part(scan, 'moves'); if (m?.state === 'todo') m.state = 'again'; } // they could not be seen: not another minute from the same spot
   return scan;
 }
+/** Take a part out that has not been read (the moves, when a hold arrives before they start). */
+export function leaveOut(scan, id) { const i = scan.findIndex(p => p.id === id && p.state === 'todo'); if (i >= 0) scan.splice(i, 1); return scan; }
 /** Scan one part again. The others keep what they have. A saved part starts a new scan instead. */
-export function again(scan, id) { const p = part(scan, id); if (p?.state !== 'again') return false; p.state = 'todo'; p.why = ''; return true; }
+export function again(scan, id) { const p = part(scan, id); if (p?.state !== 'again') return false; p.state = 'todo'; p.why = ''; p.refused = false; return true; }
+/** May the heart be measured now? Not in a scan whose moves have been reached: the pulse would not be a resting one. [J] */
+export const rested = scan => !scan.some(p => p.id === 'moves' && p.state !== 'todo');
 export const ready = scan => scan.filter(p => p.state === 'ready').map(p => p.id);
 /**
  * Saves every part that is ready, one after another. savers: { id: async () => { ok, why } }. A part is saved once however

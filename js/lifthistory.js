@@ -93,6 +93,52 @@ export function toBeat(sessions, ex, kg, { before = Infinity, maxReps = 30 } = {
   return best && best.reps <= maxReps ? best : null;
 }
 
+/**
+ * The newest estimated 1-rep max, and how it moved since the session before (1 Jan 2027): { kg, at, set, prev: { kg, at } |
+ * null, change: fraction | null }, or null when no set gives an estimate.
+ */
+export function oneRep(sessions, ex) {
+  const days = sessionsFor(sessions, ex).filter(d => d.e1 > 0), d = days[days.length - 1], p = days[days.length - 2]; if (!d) return null;
+  return { kg: d.e1, at: d.at, set: d.sets.find(s => e1rm(s.kg, s.reps) === d.e1), prev: p ? { kg: p.e1, at: p.at } : null, change: p ? (d.e1 - p.e1) / p.e1 : null };
+}
+
+/**
+ * The sessions that set a new best estimate, newest first (the first one included: it is the mark to beat).
+ * [{ at, e1, set, pct, reps, volume, intensity }]  pct = the best set's weight as a share of that day's estimate;
+ * intensity = the average weight lifted that day as a share of it, each rep counted once. Weighted sets only.
+ */
+export function recordDays(sessions, ex) {
+  let best = 0; const out = [];
+  for (const d of sessionsFor(sessions, ex)) {
+    if (!(d.e1 > best + 0.01)) continue;
+    best = d.e1; const w = d.sets.filter(s => s.kg > 0), reps = w.reduce((a, s) => a + s.reps, 0), set = w.find(s => e1rm(s.kg, s.reps) === d.e1);
+    out.unshift({ at: d.at, e1: d.e1, set, pct: set.kg / d.e1, reps, volume: d.volume, intensity: d.volume / reps / d.e1 });
+  }
+  return out;
+}
+
+/** The sets the history and the records read: every logged set plus the lifts typed in by hand. */
+export const withEntries = S => (S?.maxLog?.length ? [...(S.sessions || []), ...S.maxLog].sort((a, b) => a.at - b.at) : S?.sessions || []);
+
+/** Every lift with an estimate, most trained first: [{ ex, n, ...oneRep() }]. */
+export function board(sessions) {
+  const n = new Map(); for (const s of sessions || []) if (counts(s) && s.kg > 0) n.set(s.ex, (n.get(s.ex) || 0) + 1);
+  return [...n.entries()].map(([ex, c]) => { const o = oneRep(sessions, ex); return o && { ex, n: c, ...o }; }).filter(Boolean).sort((a, b) => b.n - a.n);
+}
+
+/**
+ * One lift typed in by hand ("Add entry"). It is kept in S.maxLog, not in S.sessions: it counts in the history, the records
+ * and the estimate, and nothing that reads workouts (the plan, training days, the streak, the competition, the coach) sees it. day: 'YYYY-MM-DD', today or earlier. Null when the numbers cannot be right.
+ */
+export function entrySet({ ex, kg, reps, day }, lib, { sessions = [], now = Date.now() } = {}) {
+  kg = Math.round(+kg * 100) / 100; reps = +reps;
+  if (!lib?.[ex] || !(kg > 0 && kg <= 1000) || !(Number.isInteger(reps) && reps >= 1 && reps <= 12)) return null;
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(day || '') || day > dayKey(now)) return null;
+  const t0 = new Date(`${day}T18:00:00`).getTime(); if (!Number.isFinite(t0) || dayKey(t0) !== day) return null;
+  let at = Math.min(t0, now - 1); const used = new Set((sessions || []).filter(s => s?.ex === ex).map(s => s.at)); while (used.has(at)) at--;
+  return { at, ex, name: lib[ex].name, kg, reps, entry: true, loggedAt: now };
+}
+
 /** A small trend line for an inline SVG: { d, x, y } (path and its last point) in a w × h box, or null under 2 values. */
 export function spark(values, { w = 120, h = 32, pad = 3 } = {}) {
   const v = (values || []).filter(Number.isFinite); if (v.length < 2) return null;

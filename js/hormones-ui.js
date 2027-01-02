@@ -7,6 +7,7 @@
 import { sandboxHealth } from './ownerpreview.js';
 import { nightSleepMin } from './health.js';
 import * as B from './bloods.js';
+import { trainingTimes } from './workouts.js';
 import * as HM from './hormones.js';
 import * as ST from './bloods-stage.js'; // the life stage at sample collection, kept apart from today's (23 Dec 2026)
 import * as CS from './cycle/status.js';
@@ -158,7 +159,7 @@ function tshHTML(S) {
 }
 /** Training days and food for the energy check (last 4 weeks). */
 function loadAndEnergy(S, now = Date.now()) {
-  const trainingDays = [...(S.sessions || []).filter(x => !x.demo).map(x => x.at), ...(S.runs || []).map(r => r.at || r.start).filter(Boolean)];
+  const trainingDays = trainingTimes(S, now);
   return { load: CS.trainingLoad({ trainingDays, now }), energy: CS.energyAvailability({ food: S.food?.log || [], trainingDays, weightKg: +S.profile?.weightKg, bodyFat: +S.profile?.bodyFat || undefined, now }) };
 }
 /**

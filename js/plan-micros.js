@@ -78,7 +78,7 @@ export function planMicroLines(plan, profile = {}, { tip = false } = {}) {
     if (bits.length) out.push({ id: 'veg', text: `From the recipes: ${bits.join(', ')}. Meals of the same size and protein lead with the one that has more of both.` });
     out.push({ id: 'vegWhy', text: plan.answers.diet === 'vegan'
       ? 'Plants hold almost no vitamin B12. Fortified foods carry it; ask your doctor about a B12 check. Lemon or fruit with daal helps iron.'
-      : 'Milk, dahi and eggs carry vitamin B12. Lemon or fruit with daal and chana helps your body take up their iron.' });
+      : (l => (l ? `${l[0].toUpperCase()}${l.slice(1)} ${/ and /.test(l) ? 'carry' : 'has'} vitamin B12. ` : ''))([['milk and dahi', 'dairy'], ['eggs', 'egg']].filter(([, k]) => !(plan.answers.avoid || []).includes(k)).map(x => x[0]).join(' and ')) + 'Lemon or fruit with daal and chana helps your body take up their iron.' });
   }
   return out;
 }

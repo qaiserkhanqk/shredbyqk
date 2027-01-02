@@ -1,5 +1,9 @@
 // Cycle tracking screen. Talks only to the encrypted repository. Cycle content is never passed to the coach
 // voice (which may use a remote TTS endpoint), the main app store, the session recorder or the error log.
+import { mustStay, flagText } from './settings-text.js';
+import { dial, dialHTML, span } from './dial.js'; // the simple page's one picture (1 Jan 2027)
+import { plain, logPage, askWhenNeeded } from './plain.js';
+import { simple } from '../steps.js';
 import { testOpen } from '../ux-fold.js';
 import * as HMUI from '../hormones-ui.js'; // test-strip marks and the likely window inside this page's history (no second calendar)
 import * as M from './model.js';
@@ -33,14 +37,17 @@ import * as SS from './symptom-score.js'; // the monthly symptom check (27 Dec 2
 import { scoreCardHTML } from './symptom-score-ui.js';
 import { doctorCard, doctorChecks, hideDoctorChecks, overdueNextStep, TITLE as DOCTOR_TITLE, SOURCES as DOCTOR_SOURCES } from './doctorchecks.js';
 import { comfortSuggestions, pendingComfortQuestions, logComfortTry, logCareTry, tryable, answerComfort, deleteComfort, ANSWERS, REVIEW_STATUS } from './comfort.js';
-import { energyToday, markEnergyChoice, lighterToday, LIGHTER_KEY } from './energy.js';
+import { energyToday, markEnergyChoice, clearEnergyChoice, lighterToday, LIGHTER_KEY } from './energy.js';
+import { phaseTraining } from './phase-training.js'; // the Low and High guide on the phase strip (1 Jan 2027)
 import { todayBlock, homeButton, CAVEAT, openNow } from './todayblock.js';
 import { IMPACT_QUESTION, IMPACT_ANCHORS, logImpact, deleteImpact, impactOn, impactProminence } from './impact.js';
 // 22 Dec 2026 (docs/roadmap/cycle.md): month calendar, her figures at a glance, plan-ahead windows, restore from her own export.
-import { fertileDays } from './fertile.js';
+import { fertileDays, partToday } from './fertile.js';
+import { heartWeeks } from './pregnancy-heart.js'; // OFF until a clinician signs it
+import { byPhase, usualNow } from './byphase.js'; // her nights by phase: read while drawing, never stored here (1 Jan 2027)
 import { share, outsideLevel, safetySaid, safetyOnly, stageAfterNo } from './outside.js'; // the one rule for what other pages may read (29 Dec 2026)
 import { foodHold } from './foodhold.js'; // hungry days: her food waits at the everyday level (29 Dec 2026)
-import { fertileLineHTML, learnHTML, stripHTML, calendarHTML, cyclesHTML, glanceHTML, gridHTML, tickBounds, insightBlockHTML, restoreHTML, restoreConfirmText } from './overview-ui.js';
+import { numbersHTML, fertileLineHTML, phasesHTML, byPhaseHTML, pregnancyHeartHTML, learnHTML, stripHTML, calendarHTML, cyclesHTML, glanceHTML, gridHTML, tickBounds, insightBlockHTML, restoreHTML, restoreConfirmText } from './overview-ui.js';
 import { newDraft, toggleTick, planTicks, applyTicks, planKey } from './ticks.js'; // "Edit period dates" on the calendar (29 Dec 2026)
 import { likelyFour } from './likely.js';
 import { tilesFor, askFor, switchStage } from './stage-tiles.js';
@@ -68,17 +75,18 @@ let calMonth = null, calPick = null, glanceMonths = 6, gridKey = null; // calend
 // 29 Dec 2026, view state too: her unsaved ticks (js/cycle/ticks.js) and the question about them, the open "Log period" row, and a life-stage tile waiting for Yes or No.
 let page = null; // the report on screen (summary.js reportPage): sharing, printing and saving use these same lines, never a new reading
 let ticks = null, tickAsk = null, ticksSaving = false, logOpen = false, stageAsk = null;
-const resetView = () => { endPrint(); ssDraft = page = null; summaryMonths = calMonth = calPick = gridKey = ticks = tickAsk = stageAsk = null; logOpen = false; }; // another person, or an empty record: nothing of the last view stays
+const resetView = () => { endPrint(); delAsk = null; ssDraft = page = null; summaryMonths = calMonth = calPick = gridKey = ticks = tickAsk = stageAsk = null; logOpen = false; }; // another person, or an empty record: nothing of the last view stays
 const flags = () => readFlags();
 /** "Has your period started?" for this screen. With "Hide estimates" on it is not asked inside the range (asking would give
  *  the range away; the Today button is there to log a start). Once a period is late it is asked as before. */
 const checkIn = (s, t) => { const c = periodCheckIn(s, t); return c && M.estimatesHidden(s) && !c.late ? null : c; };
+let bodyNow = null; // app hook: { health: nights from Apple Health, held: an illness, injury, pain or doctor check is open }. It is given nothing
 let onSaved = null; // app hook: something was saved in Cycle (29 Dec 2026). It carries no data: each page reads what she allowed
 let onTracking = null; // app hook: tracking was switched on by her consent here
 const now = () => ({ today: localToday(), nowMin: localMinutes(Date.now(), deviceTimeZone()) });
 
 export async function initCycle(opts) {
-  root = opts.root; toast = opts.toast; onLifeStage = opts.onLifeStage || null; onTracking = opts.onTracking || null; onSaved = opts.onSaved || null; midlifeWho = opts.midlifeWho || null;
+  root = opts.root; toast = opts.toast; onLifeStage = opts.onLifeStage || null; onTracking = opts.onTracking || null; onSaved = opts.onSaved || null; midlifeWho = opts.midlifeWho || null; bodyNow = opts.body || null;
   root.addEventListener('click', onClick); root.addEventListener('change', onChange);
   // Never swap the page under her finger: a redraw between press and release means the browser fires no click, so
   // her tap was silently lost (found investigating the intermittent Firefox two-tab failures, 2026-11-27). A redraw
@@ -157,12 +165,15 @@ async function forOutside(name, how) {
 export async function energyCard() {
   return flags().energyTraining ? forOutside('energyCard', { full: s => energyToday(s, now().today) }) : null;
 }
-/** action: 'lighter' | 'rest' | 'keep' | 'energy' (value: 'low'|'usual'|'high'). Returns true when saved. */
+/** action: 'lighter' | 'rest' | 'keep' | 'undo' | 'energy' (value: 'low'|'usual'|'high'). Returns true when saved. */
 export async function energyAnswer(action, value) {
   await ensureRepo(); if (!repo) return false;
   const t = now().today;
   try {
-    if (action === 'energy') await repo.update(s => { M.logDay(s, t, { energy: value }, { today: t }); });
+    if (action === 'undo') { // the lighter day she chose, taken back (1 Jan 2027)
+      await repo.update(s => { clearEnergyChoice(s, t); });
+      try { localStorage.removeItem(LIGHTER_KEY); if (localStorage.getItem('shred_cycle_offer_done') === t) localStorage.removeItem('shred_cycle_offer_done'); } catch { /* blocked storage: there was no lighter day */ }
+    } else if (action === 'energy') await repo.update(s => { M.logDay(s, t, { energy: value }, { today: t }); });
     else {
       await repo.update(s => { markEnergyChoice(s, t, action); });
       try { action === 'lighter' ? localStorage.setItem(LIGHTER_KEY, t) : localStorage.removeItem(LIGHTER_KEY); } catch { /* blocked storage: no lighter day */ }
@@ -244,7 +255,10 @@ export async function homeSummary() {
     const b = todayBlock({ est, today, human, hide: M.estimatesHidden(s), openPeriod: open ? { start: open.start, day: diffDays(open.start, today) + 1 } : null, startedToday: !!open && open.start === today,
       asking: !!checkIn(s, today) || M.pendingPrompts(s, today).length > 0, pregnancy: !!s.situation?.pregnant });
     const q = quietToday(b, np, { estStatus: est.status, openPeriod: !!open });
-    return q ? { line: q.line, sub: q.sub || '', button: homeButton(q.button, est.cycleDay) } : closed;
+    // short: the same facts for Home's row (1 Jan 2027): the day, and the next period when the line above gives it.
+    const next = !open && !est.overdue && /Next period expected/.test(q?.line || ''), count = !np && !s.situation?.pregnant && est.cycleDay && !/paused/.test(q?.line || '');
+    const short = count ? { day: est.cycleDay, length: next ? Math.round(est.median) || null : null, text: open ? 'Period' : est.overdue ? 'Later than usual' : next ? `Next period ${span([est.rangeStart, est.rangeEnd || est.rangeStart])}` : 'Open' } : null;
+    return q ? { line: q.line, sub: q.sub || '', button: homeButton(q.button, est.cycleDay), short } : closed;
   } });
   return out || (repo && outsideLevel(repo.read()) === 'safety' ? closed : null); // after a no Home always shows the same words
 }
@@ -356,7 +370,7 @@ function render() {
   if (toldLevel !== null && toldLevel !== level) try { globalThis.dispatchEvent?.(new Event('cycle:access')); } catch { /* pages read again on their next visit */ } // no data in it: a page holding an earlier answer forgets it
   toldLevel = level; // research features need her own research permission (21 Dec 2026)
   try { syncCycleNative(s); } catch (e) { console.warn('cycle reminders', e); }
-  if (!M.hasConsent(s)) { try { onLifeStage?.({ linkOnly: true, link: false }); } catch { /* nothing to withdraw */ } resetView(); root.innerHTML = consentHTML(f); return; }
+  if (!M.hasConsent(s)) { try { onLifeStage?.({ linkOnly: true, link: false }); onLifeStage?.({ deleted: true, old: true }); } catch { /* nothing to withdraw */ } resetView(); root.innerHTML = keptHTML() + consentHTML(f); return; }
   // Answers from sign-up wait (unencrypted, on this phone only) until she has agreed here; then they move into the encrypted store.
   const pending = takePending((() => { try { return localUserId(); } catch { return null; } })());
   if (pending) { act(st => CS.applySetup(st, { ...(st.setup || {}), ...pending }, M.setSituation)); return; }
@@ -403,16 +417,26 @@ function render() {
   const shown = cst.show.periodPrediction && !cst.paused && !hide ? est : null;
   const who = whoNow(), adult = who.adult === true, elsewhere = !!(who.blocked || who.stage || who.pmos), openNow = [...s.periods].reverse().find(p => p.start <= today && !p.end && diffDays(p.start, today) < 8);
   const fert = fertileDays(s, today, cst, { adult, hide: hide || HMUI.phasePaused(), elsewhere }), lens = est.lengths || [], typicalPeriod = typicalPeriodLength(s);
-  const learn = cst.paused ? '' : learnHTML({ adult, hideTopics, hormonal: cst.status === 'hormonal', midlife: cst.status === 'perimenopause' || !!who.stage, fertile: fert.status !== 'off' && fert.status !== 'other', own: { typical: cst.status !== 'hormonal' && lens.length >= 2 ? Math.round(est.median) : null, min: est.min ?? null, max: est.max ?? null, period: cst.status !== 'hormonal' && typicalPeriod ? Math.round(typicalPeriod) : null } }, { fertile: fert, today, bleeding: !!openNow || M.observedBleeding(s, today) === 'period' });
-  root.innerHTML = [banner(), planUseHTML(s, planPerm), gapAskHTML(s, today), todayHTML(s, est, today, cst, f, np, fert), f.companion ? zaraFirstHTML(s, today) : '', f.companion && !askedToday ? companionHTML(s, today, est, f) : '', keep(pm, front.pm, true), impactSupportHTML(s, today), f.pregnancyMode ? pregnancyCardsHTML(s, today) : '', summaryMonths ? summaryHTML(s, today) : '', promptsHTML(s, est, today), dueHTML(s, est, today, nowMin), keep(status, front.status, true), late ? nextBits : '', doctorHTML(s, today), linkAskHTML(s, today, adult, planPerm, cst, who.cut === true), mid, keep(score, front.score, true),
-    group('cyHistoryBox', 'Calendar and history', [calendarHTML(s, today, { ym: calMonth, pick: calPick, est: shown, ahead: f.planAhead && shown ? aheadWindows(shown) : [], lh: lhOn(s), ticks, ask: tickAsk, fertile: fert }), cyclesHTML(s, today, fert), '<button class="ghost" type="button" id="cyReportBtn" data-act="summary">Report for a doctor</button>', gridHTML(s, today, gridKey), f.phaseEducation && !hideTopics && cst.show.phaseCards && !HMUI.phasePaused() && !(fert.current && !tempShift?.detected) ? phaseHTML(s, today, hide ? null : tempShift, est) : '', glanceHTML(s, today, { months: glanceMonths, lead: insightBlockHTML((() => { try { return cycleInsight(s, today, { irregular: cst.status === 'irregular', premenstrual: !!f.premenstrualPatterns }); } catch { return null; } })()) }), historyHTML(s), hideTopics ? '' : HMUI.cycleCardHTML(lhOn(s) ? Object.fromEntries(Object.entries(s.days).filter(([, d]) => d.lh).map(([k, d]) => [k, d.lh])) : {}, hide ? { ...cst, paused: true } : cst), f.patternInsights ? patternsHTML(s, today, f) : '', keep(pm, front.pm, false), keep(score, front.score, false)].join('')),
-    group('cyNextBox', 'About your next period', [nextStripHTML(s, est, today, cst, np), late ? '' : nextBits, keep(status, front.status, false)].join('')),
-    group('cyLogBox', 'Log a day', logHTML(s, today)), f.comfortSuggestions ? comfortHTML(s, today) : '', f.patternInsights ? insightHTML(s, today) : '',
-    group('cyLearnBox', 'About the menstrual cycle', learn),
+  const learn = cst.paused ? '' : learnHTML({ adult, hideTopics, hormonal: cst.status === 'hormonal', midlife: cst.status === 'perimenopause' || !!who.stage, fertile: fert.status !== 'off' && fert.status !== 'other', own: { typical: cst.status !== 'hormonal' && lens.length >= 2 ? Math.round(est.median) : null, min: est.min ?? null, max: est.max ?? null, period: cst.status !== 'hormonal' && typicalPeriod ? Math.round(typicalPeriod) : null } });
+  const bleeding = !!openNow || M.observedBleeding(s, today) === 'period', body = (() => { try { return bodyNow?.() || null; } catch { return null; } })();
+  const phases = np ? '' : phasesHTML(fert, { period: typicalPeriod, today, bleeding, training: phaseTraining(s, fert, body, today, { part: partToday(fert, today, bleeding), lighter: lighterToday(), can: f.energyTraining }) });
+  const own = np || cst.paused ? '' : byPhaseHTML(byPhase(s, fert, body, today), usualNow(s, fert, body, today, { part: partToday(fert, today, bleeding) }));
+  // 1 Jan 2027 (QK): the ring leads when there is an estimate to draw; the banner then sits under it. Otherwise nothing moved.
+  const ring = simple() && !np && !est.overdue ? dialHTML(dial(fert, { period: typicalPeriod, today, bleeding, est: shown })) : '';
+  const short = simple(), rest = (id, label, ...html) => (short ? group(id, label, html.join('')) : html.join('')); // short: the ring, two buttons, the training guide, then three rows (QK: "way too long")
+  root.classList.toggle('cy-ring', !!ring); // the ring is drawn above the banner (css order); the banner itself is always on the page
+  root.innerHTML = [banner(), delAskHTML(), keptHTML(), np || short ? '' : numbersHTML(s, today), phases, planUseHTML(s, planPerm), gapAskHTML(s, today), todayHTML(s, est, today, cst, f, np, fert, ring), f.companion ? zaraFirstHTML(s, today) : '', f.companion && !askedToday ? companionHTML(s, today, est, f) : '', keep(pm, front.pm, true), impactSupportHTML(s, today), f.pregnancyMode ? pregnancyCardsHTML(s, today) + pregnancyHeartHTML(heartWeeks(s, body, today)) : '', summaryMonths ? summaryHTML(s, today) : '', promptsHTML(s, est, today), dueHTML(s, est, today, nowMin), keep(status, front.status, true), late ? nextBits : '', doctorHTML(s, today), linkAskHTML(s, today, adult, planPerm, cst, who.cut === true), mid, keep(score, front.score, true), short ? '' : own,
+    short && f.comfortSuggestions ? comfortHTML(s, today) : '', // after logged pain: ideas and when to see a doctor. It warns, so it is never behind a row
+    group('cyHistoryBox', short ? 'Calendar' : 'Calendar and history', [calendarHTML(s, today, { ym: calMonth, pick: calPick, est: shown, ahead: f.planAhead && shown ? aheadWindows(shown) : [], lh: lhOn(s), ticks, ask: tickAsk, fertile: fert }), cyclesHTML(s, today, fert), '<button class="ghost" type="button" id="cyReportBtn" data-act="summary">Report for a doctor</button>', gridHTML(s, today, gridKey), f.phaseEducation && !hideTopics && cst.show.phaseCards && !HMUI.phasePaused() && !(fert.current && !tempShift?.detected) ? phaseHTML(s, today, hide ? null : tempShift, est) : '', glanceHTML(s, today, { months: glanceMonths, lead: insightBlockHTML((() => { try { return cycleInsight(s, today, { irregular: cst.status === 'irregular', premenstrual: !!f.premenstrualPatterns }); } catch { return null; } })()) }), historyHTML(s), hideTopics ? '' : HMUI.cycleCardHTML(lhOn(s) ? Object.fromEntries(Object.entries(s.days).filter(([, d]) => d.lh).map(([k, d]) => [k, d.lh])) : {}, hide ? { ...cst, paused: true } : cst), f.patternInsights ? patternsHTML(s, today, f) : '', keep(pm, front.pm, false), keep(score, front.score, false)].join('')),
+    short ? group('cyNumBox', 'My numbers', (np ? '' : numbersHTML(s, today)) + own) : '',
+    rest('cyRest', 'More', group('cyNextBox', 'About your next period', [nextStripHTML(s, est, today, cst, np), late ? '' : nextBits, keep(status, front.status, false)].join('')),
+    group('cyLogBox', 'Log a day', logHTML(s, today)), !short && f.comfortSuggestions ? comfortHTML(s, today) : '', f.patternInsights ? insightHTML(s, today) : '',
+    group('cyLearnBox', simple() ? 'When to see a doctor' : 'About the menstrual cycle', learn),
     group('cyMoreBox', 'Reminders, band and your situation', [stageHTML(s, f), remindersHTML(s, est, today, nowMin),
-    wearableHTML(s, today, f, tempShift), `<details class="card" id="cyYourCycle"><summary><span class="eyebrow">Your cycle: contraception and situation</span></summary><div style="margin-top:10px">${setupHTML(s.setup || {}, { id: 'cySetup', hideTopics })}${statedHTML(statedTiming(s))}</div></details>`, situationHTML(s, f)].join('')), settingsHTML(s, f)].join('');
+    wearableHTML(s, today, f, tempShift), `<details class="card" id="cyYourCycle"><summary><span class="eyebrow">Your cycle: contraception and situation</span></summary><div style="margin-top:10px">${setupHTML(s.setup || {}, { id: 'cySetup', hideTopics })}${statedHTML(statedTiming(s))}</div></details>`, situationHTML(s, f)].join(''))), settingsHTML(s, f)].join(''); // settings, export and delete keep their own row: deleting is never further away
   for (const id of open) { const d = root.querySelector('#' + id); if (d) d.open = true; }
   restoreInputs(unsaved);
+  if (simple()) plain(root, open);
   drawPicks();
   checkPickedDate(unsaved);
   showCheckDateNote();
@@ -470,9 +494,25 @@ const banner = () => `<p class="cy-banner">These are estimates, not medical advi
 
 /* What she chose at sign-up when it was "Not right now" (js/onboarding.js): opens that mode after consent. */
 const onboardIntent = () => { try { return localStorage.getItem('shred_onboard_intent'); } catch { return null; } };
+/* "Delete all cycle data" (QK, 1 Jan 2027). When only Cycle had said pregnant, breastfeeding or a recent birth, she chooses first
+   what happens to that answer; closing the question deletes nothing. Once kept, one line with Remove stays here. */
+let delAsk = null;
+const askDelete = () => { try { return onLifeStage?.({ ask: true }) || []; } catch { return []; } };
+const KEPT = { pregnant: 'pregnant', breastfeeding: 'breastfeeding', postpartum: 'recent birth', trying: 'trying for a baby' }, keptWords = k => `"${k.map(x => KEPT[x]).join(', ')}"`;
+const delAskHTML = () => !delAsk?.length ? '' : `<div class="card stack cy-ask" id="cyDelAsk" role="group" aria-label="Delete all cycle data"><b>Delete all cycle data. Keep ${keptWords(delAsk)}?</b>
+  <button class="cta" type="button" data-act="delKeep">Keep it, delete the rest</button><p class="muted small" style="margin:0">Your safety limits stay.</p>
+  <button class="ghost" type="button" data-act="delDrop">Delete it too</button><p class="muted small" style="margin:0">Then the safety limits on training and food stop.</p>
+  <button class="linkbtn" type="button" data-act="delCancel">Cancel</button></div>`;
+function keptHTML() {
+  let k = []; try { k = onLifeStage?.({ kept: true }) || []; } catch { /* nothing kept */ }
+  return k.length ? `<div class="card stack" id="cyKept"><p class="small" style="margin:0">Your training and food still use ${keptWords(k)}. <button class="linkbtn" type="button" data-act="dropStage">Remove</button></p></div>` : '';
+}
+async function deleteCycle(drop) {
+  const r = await repo.deleteAll(); resetView(); onLifeStage?.({ deleted: true, drop }); toast(`Deleted. Not reachable: ${r.notReached.length} items (see settings).`); render();
+}
 function consentHTML(f = {}) {
   const hello = f.companion ? `<div class="card stack" id="cyZaraHello"><span class="eyebrow">Your cycle companion</span><p>${esc(ZARA_WELCOME)}</p><p class="muted small">First, please read how your cycle data is kept.</p></div>` : '';
-  return `${banner()}${hello}<div class="card stack" id="cyConsent">
+  return `${banner() /* always, above the tick (lost on the short page until 1 Jan 2027) */}${simple() ? '' : hello}<div class="card stack" id="cyConsent">
   <span class="eyebrow">Before you start</span><h2 class="display h2">Cycle tracking</h2>
   <ul class="issues">
     <li><b>What we keep:</b> the period dates you log, spotting, and only the symptom categories you switch on, one by one.</li>
@@ -589,7 +629,7 @@ const ROUND = { period: '<path d="M12 3.5c3.4 4 5.5 7 5.5 10a5.5 5.5 0 0 1-11 0c
 const roundIcon = k => `<i aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${ROUND[k]}</svg></i>`;
 /** Bleeding in the first 6 weeks after a birth is not a period (js/cycle/pregnancy.js bleedingNote), so logging one is not offered on the front then. */
 const LOCHIA_DAYS = 42;
-function todayHTML(s, est, today, cst, f, np = null, fert = null) {
+function todayHTML(s, est, today, cst, f, np = null, fert = null, ring = '') {
   // np: no period is expected (months since the last one, or a birth since). A period left without an end date back
   // then is not shown as "day 401 of your period"; it is not closed either, and stays editable in her history.
   const open = np ? null : openNow(s, today, diffDays);
@@ -600,8 +640,8 @@ function todayHTML(s, est, today, cst, f, np = null, fert = null) {
   // One line. A second, quiet one only when the first cannot stand alone: paused, hidden, or no period expected.
   const sub = pregnant || np || cst.paused || est.status === 'paused' || (hide && !est.overdue && !open) ? b.sub : '';
   const period = !pregnant && !(pp && pp.daysSinceBirth < LOCHIA_DAYS && !open), show = logOpen || testOpen();
-  return `<div class="card stack cy-today" id="cyToday"${np ? ` data-noperiod="${esc(np.reason)}"` : ''}><b class="cy-today-line" id="cyTodayLine">${esc(b.line)}</b>
-    ${sub ? `<p class="small muted" style="margin:0">${esc(sub)}</p>` : ''}${np ? '' : fertileLineHTML(fert, today)}
+  return `<div class="card stack cy-today" id="cyToday"${np ? ` data-noperiod="${esc(np.reason)}"` : ''}>${ring || `<b class="cy-today-line" id="cyTodayLine">${esc(b.line)}</b>`}
+    ${sub ? `<p class="small muted" style="margin:0">${esc(sub)}</p>` : ''}${np || ring ? '' : fertileLineHTML(fert, today)}
     <div class="cy-rounds">${period ? `<button class="cy-round main" type="button" data-act="logPeriod"${b.button ? ` aria-expanded="${show}" aria-controls="cyLogChoice"` : ''}>${roundIcon('period')}Log period</button>` : ''}
       <button class="cy-round" type="button" data-act="goLog">${roundIcon('symptoms')}Symptoms</button></div>
     ${period && b.button ? `<div class="btn-row" id="cyLogChoice"${show ? '' : ' hidden'}><button class="cta" type="button" id="cyTodayBtn" data-act="${b.button.act}">${esc(b.button.label)}</button><button class="ghost" type="button" data-act="tickOpen">Pick days</button></div>` : ''}</div>`;
@@ -636,6 +676,7 @@ function drawPicks() {
     }
     for (const b of row.children) { const on = b.dataset.cypick === sel.value; b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); }
   }
+  if (simple()) askWhenNeeded(root);
 }
 /* Four quick answers on top (js/cycle/likely.js; QK, 29 Dec 2026). Each is a second button for an answer further down: it
    sets the same select, so nothing is held twice. */
@@ -654,14 +695,14 @@ function drawLikely() {
 function logHTML(s, today) {
   const cats = Object.entries(M.CATEGORIES).filter(([k]) => M.categoryOn(s, k));
   const d = s.days[today] || {};
-  return `<div class="card stack" id="cyLog"><span class="eyebrow">Log</span>
+  return `<div class="card stack" id="cyLog">${simple() ? '<button class="linkbtn cy-logback" type="button" data-act="logBack">‹ Cycle</button>' : '<span class="eyebrow">Log</span>'}
     <label class="field">Date<input type="date" id="cyDate" max="${today}" value="${today}"></label>
     <div class="stack" id="cyLikely" hidden><b class="small">Quick answers</b><div class="chip-wrap" role="group" aria-label="Quick answers"></div><button class="cta" type="button" data-act="saveDay" hidden>Save this day</button></div>
     <div class="btn-row"><button class="ghost" type="button" data-act="logStart">Period started</button><button class="ghost" type="button" data-act="logEnd">Period ended</button><button class="ghost" type="button" data-act="logSpotting">Spotting</button></div>
-    <div class="grid2" id="cyFlowRow"><label class="field">Flow, if you are on your period<select id="cyFlow"><option value="">Not logged</option>${Object.entries(M.FLOW).map(([v, l]) => `<option value="${v}" ${d.flow === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
+    <div class="grid2" id="cyFlowRow"><label class="field">${simple() ? 'Flow' : 'Flow, if you are on your period'}<select id="cyFlow"><option value="">Not logged</option>${Object.entries(M.FLOW).map(([v, l]) => `<option value="${v}" ${d.flow === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
       <label class="field">${esc(M.IMPACT_QUESTIONS.flowImpact)}<select id="cyFlowImpact"><option value="">Not logged</option>${Object.entries(M.IMPACT).map(([v, l]) => `<option value="${v}" ${d.flowImpact === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label></div>
     ${cats.length ? `<div class="grid2">${cats.map(([k, c]) => `<label class="field">${c.label}<select data-sym="${k}"><option value="">Not logged</option>${c.options.map(([v, l]) => `<option value="${v}" ${d[k] === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>`).join('')}${M.categoryOn(s, 'pain') ? `<label class="field">${esc(M.IMPACT_QUESTIONS.painImpact)}<select id="cyPainImpact"><option value="">Not logged</option>${Object.entries(M.IMPACT).map(([v, l]) => `<option value="${v}" ${d.painImpact === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>` : ''}${M.categoryOn(s, 'nausea') ? `<label class="field">${esc(PG.FLUIDS_QUESTION)}<select id="cyKeepFluids"><option value="">Not logged</option>${Object.entries(M.KEEP_FLUIDS).map(([v, l]) => `<option value="${v}" ${d.keepFluids === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>` : ''}</div>` : ''}
-    ${cats.length ? `<details class="fold" id="cyPick"${symPick ? ' open' : ''}><summary class="small">Choose symptoms</summary>${pickRows(s)}</details>` : `<b class="small" id="cyPickFirst" style="scroll-margin-top:72px">Which symptoms do you want to log?</b>${pickRows(s)}`}
+    ${cats.length ? `<details class="fold" id="cyPick"${symPick ? ' open' : ''}><summary class="small">${simple() ? 'Add a symptom' : 'Choose symptoms'}</summary>${pickRows(s)}</details>` : `<b class="small" id="cyPickFirst" style="scroll-margin-top:72px">${simple() ? 'Symptoms' : 'Which symptoms do you want to log?'}</b>${pickRows(s)}`}
     ${impactHTML(impactOn(s, today))}
     ${lhOn(s) ? `<label class="field">Ovulation test (LH), as you read it<select id="cyLh"><option value="">Not logged</option>${Object.entries(M.LH_RESULTS).map(([v, l]) => `<option value="${v}" ${d.lh === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>` : ''}
     <div class="btn-row"><label class="check"><input type="checkbox" id="cyUnwell" ${d.unwell ? 'checked' : ''}> Unwell</label><label class="check"><input type="checkbox" id="cyTravel" ${d.travel ? 'checked' : ''}> Travelling</label></div>
@@ -926,8 +967,8 @@ function situationHTML(s, f = {}) {
 function settingsHTML(s, f) {
   return `<details class="card" id="cySettings"><summary><span class="eyebrow">Settings, export &amp; delete</span></summary><div class="stack" style="margin-top:10px">
     <label class="field">How often may ${esc(companionName(s))} ask you questions?<select id="cyAskLevel">${ASK_LEVELS.map(l => `<option value="${l}" ${askLevel(s) === l ? 'selected' : ''}>${l === 'light' ? 'Light: only before my period and on its first day' : 'Normal'}</option>`).join('')}</select></label>
-    <p class="muted small">At most one check-in a day. After a few "Not now" taps in a row, questions come less often until you answer again.</p>
-    <label class="check"><input type="checkbox" id="cyHideEst" ${M.estimatesHidden(s) ? 'checked' : ''}> <span><b>Hide estimates</b> <span class="muted small">Show only what you logged. No expected dates here or in reminders.</span></span></label>
+    ${simple() ? '' : '<p class="muted small">At most one check-in a day. After a few "Not now" taps in a row, questions come less often until you answer again.</p>'}
+    <label class="check"><input type="checkbox" id="cyHideEst" ${M.estimatesHidden(s) ? 'checked' : ''}> <span><b>Hide estimates</b> <span class="muted small">${simple() ? '' : 'Show only what you logged. '}No expected dates here or in reminders.</span></span></label>
     <label class="check"><input type="checkbox" id="cyHideTopics" ${s.settings?.hideTopics === true ? 'checked' : ''}> <span><b>Hide sex and pregnancy topics</b> <span class="muted small">${M.topicsPaused(s) ? 'Waits while you are pregnant or after a birth, so your warnings stay.' : 'Warnings always stay. Turn this off to add a pregnancy.'}</span></span></label>
     ${planSettingHTML(s)}${linkSettingHTML(s)}
     <b class="small">Symptom categories (each is optional)</b>
@@ -936,16 +977,16 @@ function settingsHTML(s, f) {
     ${(() => { const mid = Object.entries(M.CATEGORIES).filter(([k, c]) => c.group === 'midlife' && ((f.midlifeMode && s.situation?.perimenopause) || M.categoryOn(s, k))); return mid.length ? `<b class="small">Perimenopause and menopause symptoms</b>${catRows(s, mid)}` : ''; })()}
     <p class="muted small">Turning a category off stops collecting it. You'll be asked whether to delete what you logged.</p>
     <b class="small">Optional features</b>
-    ${['phaseEducation', ...(M.topicsHidden(s) ? [] : ['pregnancyMode']), 'midlifeMode', 'comfortSuggestions', ...(researchState(s) === 'yes' ? ['patternInsights', 'symptomForecast', 'temperatureResearch', 'temperatureEstimate', ...(M.topicsHidden(s) ? [] : ['lhTests']), 'planAhead'] : [])].map(k => `<label class="check"><input type="checkbox" data-flag="${k}" ${f[k] ? 'checked' : ''}> <span><b>${esc(FLAG_DEFS[k].label)}</b> <span class="muted small">${esc(FLAG_DEFS[k].desc)}</span></span></label>`).join('')}
+    ${['phaseEducation', ...(M.topicsHidden(s) ? [] : ['pregnancyMode']), 'midlifeMode', 'comfortSuggestions', ...(researchState(s) === 'yes' ? ['patternInsights', 'symptomForecast', 'temperatureResearch', 'temperatureEstimate', ...(M.topicsHidden(s) ? [] : ['lhTests']), 'planAhead'] : [])].map(k => `<label class="check"><input type="checkbox" data-flag="${k}" ${f[k] ? 'checked' : ''}> <span><b>${esc(FLAG_DEFS[k].label)}</b> <span class="muted small">${esc(simple() ? flagText(FLAG_DEFS[k]) : FLAG_DEFS[k].desc)}</span></span></label>`).join('')}
     ${researchHTML(s)}
-    ${f.companion ? `<div class="stack" id="cyCompanionNameRow"><label class="field">Your companion's name<input id="cyCompanionName" maxlength="20" autocomplete="off" value="${esc(companionName(s))}"></label><button class="ghost" type="button" data-act="companionName">Save name</button><p class="muted small">Letters, spaces, apostrophes and hyphens, up to 20. Leave empty to go back to Zara.</p></div>` : ''}
+    ${f.companion ? `<div class="stack" id="cyCompanionNameRow"><label class="field">Your companion's name<input id="cyCompanionName" maxlength="20" autocomplete="off" value="${esc(companionName(s))}"></label><button class="ghost" type="button" data-act="companionName">Save name</button><p class="muted small">${simple() ? '' : 'Letters, spaces, apostrophes and hyphens, up to 20. '}Leave empty to go back to Zara.</p></div>` : ''}
     ${f.lhTests && !s.consent.lhTests && !M.topicsHidden(s) ? `<div class="stack" id="cyLhConsent"><b class="small">Ovulation test (LH) results · research</b><p class="muted small">Optional. Record home ovulation test results exactly as you read them. The app doesn't interpret them, doesn't use them for your estimate and doesn't give fertility advice. Not contraception.</p><button class="ghost" type="button" data-act="lhOn">Turn on ovulation test logging</button></div>` : ''}
     ${s.consent.lhTests ? '<button class="ghost" type="button" data-act="lhOff">Turn off &amp; delete ovulation test results</button>' : ''}
     <b class="small">Report for a doctor</b>
-    <p class="muted small">Your logged periods, flow, cycle lengths and the symptoms you switched on, as plain figures, plus anything in them worth raising with a doctor. No estimates. Made only when you ask; nothing is sent.</p>
+    <p class="muted small">${simple() ? '' : 'Your logged periods, flow, cycle lengths and the symptoms you switched on, as plain figures, plus anything in them worth raising with a doctor. '}No estimates. Made only when you ask; nothing is sent.</p>
     <div class="btn-row"><label class="field">Covering<select id="cySumMonths">${SUMMARY_MONTHS.map(m => `<option value="${m}" ${m === 12 ? 'selected' : ''}>Last ${m} months</option>`).join('')}</select></label><button class="ghost" type="button" data-act="summary">Make report</button></div>
     ${s.comfort?.tries?.length ? '<button class="ghost" type="button" data-act="deleteComfort">Delete my comfort records</button>' : ''}
-    <div class="btn-row"><button class="ghost" type="button" data-act="export">Export my data</button><button class="stop" type="button" data-act="deleteAll">Delete all cycle data</button></div>
+    <div class="btn-row"><button class="ghost" type="button" data-act="export">Export my data</button><button class="ghost" type="button" data-act="deleteAll">Delete all cycle data</button></div>
     ${restoreHTML(s)}
     <p class="muted small">Deleting removes your records and destroys the encryption key on this device. It can't reach files you exported or device backups made earlier (they hold encrypted data, but may also hold the key).</p>
     <details><summary class="linkbtn">Consent record</summary><ul class="issues">${s.consent.log.map(l => `<li>${esc(l.at.slice(0, 10))}: ${esc(l.change)}</li>`).join('')}</ul></details></div></details>`;
@@ -962,7 +1003,7 @@ function researchHTML(s) {
 }
 let symPick = false; // the picker stays open while she is choosing (30 Dec 2026: the Symptoms button led to "off, see settings")
 const pickRows = s => `<div class="grid2">${Object.entries(M.CATEGORIES).filter(([, c]) => !c.group).map(([k, c]) => `<label class="check"><input type="checkbox" data-cat="${k}" ${M.categoryOn(s, k) ? 'checked' : ''}> ${esc(c.label)}</label>`).join('')}</div>`;
-const catRows = (s, list) => list.map(([k, c]) => `<label class="check"><input type="checkbox" data-cat="${k}" ${M.categoryOn(s, k) ? 'checked' : ''}> <span><b>${c.label}</b> <span class="muted small">${esc(c.why)}</span></span></label>`).join('');
+const catRows = (s, list) => list.map(([k, c]) => `<label class="check"><input type="checkbox" data-cat="${k}" ${M.categoryOn(s, k) ? 'checked' : ''}> <span><b>${c.label}</b> <span class="muted small">${esc(simple() ? mustStay(c.why) : c.why)}</span></span></label>`).join('');
 
 /* ---------- iPhone: her reminders as local notifications, so they arrive with the app closed (js/localnotify.js) ---------- */
 // The next 7 days of every reminder she switched on, after quiet hours and pauses, re-planned after every change. The lock
@@ -1000,6 +1041,9 @@ const shownMonth = () => { const t = now().today, b = (ticks ? tickBounds : mont
 /** A redraw replaces the button she was on: put the keyboard and the screen reader back where she was working. */
 const focusOn = q => root.querySelector(q)?.focus?.({ preventScroll: true });
 /** Start ticking. stay: keep the month she is looking at. */
+const pageTop = () => { (root.closest('.screen') || root).scrollIntoView?.({ block: 'start' }); globalThis.scrollTo?.(0, 0); };
+function openLog() { if (!reveal(root.querySelector('#cyLog'))) return; logPage(root, true); pageTop(); root.querySelector('.cy-logback')?.focus?.({ preventScroll: true }); }
+function closeLog() { logPage(root, false); const b = root.querySelector('#cyRest'); if (b) b.open = false; pageTop(); root.querySelector('[data-act="goLog"]')?.focus?.({ preventScroll: true }); }
 function openTicks(stay = false) {
   ticks = newDraft(); tickAsk = null; calPick = null; if (!stay) calMonth = null;
   render(); reveal(root.querySelector('#cyCalendar'))?.scrollIntoView?.({ block: 'start' });
@@ -1020,7 +1064,7 @@ async function onClick(e) {
   const b = e.target.closest('[data-act]'); if (!b) return;
   if (b.dataset.act === 'resetStorage') { // recovery path (audit 1.4): works without an open repository
     if (!confirm('Reset cycle tracking on this device? Unreadable data and its key are deleted.')) return;
-    await resetCycleStorage(await repoOpts()); channel?.postMessage('changed'); await reopen(); toast('Cycle data reset'); return renderCycle();
+    await resetCycleStorage(await repoOpts()); channel?.postMessage('changed'); await reopen(); onLifeStage?.({ deleted: true }); toast('Cycle data reset'); return renderCycle();
   }
   if (!repo) return;
   // Snapshot EVERYTHING the action needs now, synchronously, when the person acts (finding 2b reported against 21317c5).
@@ -1089,10 +1133,11 @@ async function onClick(e) {
     spottingToday: () => act((s, t) => answerSpotting(s, t), 'Spotting saved'),
     notYet: () => act((s, t) => answerNotYet(s, t), 'Noted for today'),
     dismissPrompt: () => act((s, t) => M.dismissPrompt(s, ds.key, t)),
+    logBack: () => closeLog(),
     saveDay: () => act((s, t) => { const { impact, ...fields } = dayForm; M.logDay(s, snapDate, fields, { today: t });
       if (impact === undefined) return; // question not shown
       if (impact === null) { if (impactOn(s, snapDate) != null) deleteImpact(s, snapDate); }
-      else if (impactOn(s, snapDate) !== impact) logImpact(s, snapDate, impact, { today: t, tz: deviceTimeZone(), source: 'typed' }); }, 'Saved'),
+      else if (impactOn(s, snapDate) !== impact) logImpact(s, snapDate, impact, { today: t, tz: deviceTimeZone(), source: 'typed' }); }, 'Saved', () => { if (simple()) closeLog(); }), // back to her page, where anything that matters about today is shown
     deletePeriod: () => act(s => M.deletePeriod(s, pid), 'Period deleted'),
     eraseSit: () => act(s => M.eraseSituation(s, ds.key), 'Deleted'),
     companionAnswer: () => {
@@ -1116,6 +1161,7 @@ async function onClick(e) {
     ppEnd: () => act(s => PG.finishPostpartum(s), 'Postpartum mode is off'),
     pregDelete: () => { if (!confirm('Delete all your pregnancy and postpartum records, including those symptoms? This can\'t be undone.')) return; return act(s => PG.deletePregnancyRecords(s), 'Pregnancy records deleted'); },
     goLog: () => { // she logs it; nothing is logged for her. Nothing switched on yet: she lands on the choice of symptoms, not on the date. The date box takes no focus: on an iPhone that opens the date wheel over the form (31 Dec 2026)
+      if (simple()) return openLog();
       const el = reveal(root.querySelector('#cyLog')), at = el?.querySelector('[data-sym]') ? el : el?.querySelector('#cyPickFirst') || el; if (!at) return;
       at.scrollIntoView?.({ block: 'start' }); at.tabIndex = -1; at.focus?.({ preventScroll: true }); },
     companionName: () => { const v = root.querySelector('#cyCompanionName')?.value ?? ''; return act(s => setCompanionName(s, v), 'Name saved'); },
@@ -1190,8 +1236,13 @@ async function onClick(e) {
       calMonth = m; calPick = v; render(); const d = root.querySelector('#cyCalDay'); if (d) { d.tabIndex = -1; d.focus({ preventScroll: true }); d.scrollIntoView?.({ block: 'nearest' }); } },
     // 26 Dec 2026 (audit U06): the way back from the log (goLog, above, goes to it). It only moves the page; nothing is saved.
     goTop: () => { (root.closest('.screen') || root).scrollIntoView({ block: 'start' }); globalThis.scrollTo?.(0, 0); (root.querySelector('[data-act="goLog"]') || root.querySelector('button'))?.focus?.({ preventScroll: true }); },
-    calEdit: () => { const el = root.querySelector('#cyDate'); if (!el || !ds.date || ds.date > now().today) return; el.value = ds.date; loadDayForm(ds.date); reveal(root.querySelector('#cyLog'))?.scrollIntoView?.({ block: 'start' }); el.focus?.(); },
-    deleteAll: async () => { if (!confirm('Delete all cycle data on this device? This can\'t be undone.')) return; const r = await repo.deleteAll(); resetView(); toast(`Deleted. Not reachable: ${r.notReached.length} items (see settings).`); render(); },
+    calEdit: () => { const el = root.querySelector('#cyDate'); if (!el || !ds.date || ds.date > now().today) return; el.value = ds.date; loadDayForm(ds.date); if (simple()) return openLog(); reveal(root.querySelector('#cyLog'))?.scrollIntoView?.({ block: 'start' }); el.focus?.(); },
+    deleteAll: async () => { const k = askDelete(); if (k.length) { delAsk = k; render(); const el = root.querySelector('#cyDelAsk'); el?.scrollIntoView?.({ block: 'center' }); el?.querySelector('button')?.focus?.({ preventScroll: true }); return; }
+      if (!confirm('Delete all cycle data on this device? This can\'t be undone.')) return; await deleteCycle(false); },
+    delKeep: () => deleteCycle(false),
+    delDrop: () => deleteCycle(true),
+    delCancel: () => { delAsk = null; render(); },
+    dropStage: () => { onLifeStage?.({ removeKept: true }); render(); toast('Removed.'); },
   }[a];
   if (run) await run();
 }

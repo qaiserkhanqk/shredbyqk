@@ -11,6 +11,10 @@ check('same top weight, more reps: best 1-rep max and most reps at this weight',
 check('lighter but more reps than ever at that weight or more: most reps at this weight', kinds(set(80, 7, 5)) === 'reps', kinds(set(80, 7, 5)));
 check('an ordinary set: no best', kinds(set(80, 5, 5)) === '');
 check('the first time an exercise is logged is not a best', newBests([set(60, 5, 0)], set(60, 5, 0)).length === 0);
+// 1 Jan 2027, seen on screen: set 2 of a first-ever bench press said "New best" for beating set 1 a minute earlier, on all five lifts.
+{ const day1 = [set(20, 6, 0), set(20, 7, 0.002), set(22.5, 7, 0.004)]; check('no best anywhere in the first workout with a lift', day1.every(s => !newBests(day1, s).length), JSON.stringify(day1.map(s => newBests(day1, s))));
+  const day2 = [...day1, set(22.5, 8, 3), set(22.5, 9, 3.002)]; check('from the next day on it counts, and again inside that day', newBests(day2, day2[3]).length > 0 && newBests(day2, day2[4]).length > 0);
+  check('a weight already lifted today is still the mark to beat', !newBests([...day2, set(22.5, 9, 3.004)], set(22.5, 9, 3.004)).length); }
 check('warm-up sets are never bests and never beaten', kinds(set(100, 1, 5, { type: 'W' })) === '' && newBests([...log, set(200, 1, 3, { type: 'W' }), set(95, 2, 5)], set(95, 2, 5))[0]?.kind === 'weight');
 check('only earlier sets count (editing an old set does not re-badge it)', newBests([...log, set(95, 2, 5)], log[2]).length === 1 && newBests([...log, set(95, 2, 5)], log[2])[0].kind === 'weight');
 const bw = [{ ex: 'pushup', reps: 15, at: T }, { ex: 'pushup', reps: 18, at: T + 864e5 }];

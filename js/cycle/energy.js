@@ -79,6 +79,9 @@ export function markEnergyChoice(s, today, choice) {
   return s;
 }
 
+/** Undo today's choice: as if she had not been asked. */
+export function clearEnergyChoice(s, today) { if (s.energyDays?.done) delete s.energyDays.done[today]; return s; }
+
 /* The lighter-day choice is a date in its own localStorage key, read by app.js todayAdjust(). It lives here (not in
    ui.js) so the Training and Home screens can read it without loading the whole cycle screen (speed, 2026-12-09). */
 export const LIGHTER_KEY = 'shred_energy_lighter';

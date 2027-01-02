@@ -4,6 +4,8 @@
 // These lists only RECOGNISE a message. The reply stays the app's own fixed safety words (js/knowledge.js RED_FLAG_TEXT,
 // js/chatbot.js softCheckText); no advice, number or threshold is set here. Not yet read by a clinician: see the list in
 // docs/clinical-review/muhammad-alarm-words-2026-12-31.md. Denied signs ("no chest pain") are taken out by the caller.
+import { soundsUrgent, dangerScore } from './danger-score.js'; // the word score, for wording no rule knows (1 Jan 2027)
+import { alarmSign, describesAlarm, apostrophes } from './alarm-signs.js'; // emergencies described by what is seen or felt, by combination (1 Jan 2027)
 const j = xs => new RegExp(xs.map(x => `(?:${x})`).join('|'), 'i');
 const R = String.raw;
 const NO_BREATH = R`(?:\b(?:can'?t|cannot|can not|unable to|not able to|struggling to|struggles to|(?:finding|finds) it (?:hard|difficult) to|hard to) breathe\b|\b(?:trouble|difficulty) breathing\b)`;
@@ -25,13 +27,13 @@ export const BODY_ALARM = j([
   R`\belectric shock\b(?! (?:feel\w*|sensation|like|pain|type)\b)(?<!like (?:an? )?electric shock)|\belectrocuted\b`, R`(?<!\blike (?:i'?m |i am )?)(?<!\bi'?m )(?<!\bi am )\b(?:nearly |almost |has |is )?(?:drowned|drowning)\b(?! (?:in|by|under)\b)(?!.{0,20}\b(?:work|emails?|stress|debt|ago|last (?:week|month|year))\b)`,
   R`\b(?:swallow\w*|drank|drunk|drink|ate|eaten|pee? li\w*)\b.{0,20}\b(?:bleach|poison\w*|petrol|kerosene|detergent|pesticide|antifreeze)\b(?! (?:taste|smell))|\b(?:swallow\w*|drank)\b(?: \w+){0,2} (?:batter(?:y|ies)|acid)\b`,
   R`\bbone (?:is |has |was )?(?:come |came |coming |sticking |poking )?out\b(?! (?:of (?:place|line)))|\bbone (?:is )?(?:sticking|poking) (?:out|through)\b`, R`\b(?:has|have|there'?s|is|feel) no pulse\b(?! (?:ox\w*|data|reading|sensor|on|in the app|showing)\b)`,
-  R`\blips (?:are |have |has |is |look |went |gone |turn\w* )+(?:\w+ )?(?:blue|grey|gray)\b(?!.{0,15}\b(?:lipstick|swim\w*|cold)\b)`, R`\bsnake ?bite\b|\bbitten by a (?:\w+ )?snake\b|\bsaanp ne (?:kaat|kat)\w*`,
+  R`\blips (?:are |have |has |is |look |went |gone |turn\w* )+(?:\w+ )?(?:blue|gr[ae]y)\b(?!.{0,15}\b(?:lipstick|swim\w*|cold)\b)`, R`\bsnake ?bite\b|\bbitten by a (?:\w+ )?snake\b|\bsaanp ne (?:kaat|kat)\w*`,
   R`\b(?:need|call|calling|get|send|want) (?:me |us )?(?:an? |the )?ambulance\b|\bambulance (?:bula\w*|chahi\w*|please|now)\b|^ambulance\W*$`,
   // Someone else's overdose long ago is a sad memory, not an emergency now: every path answers it the same way (1 Jan 2027).
   R`^overdose[ds]?\W*$|(?:\b(?:he|she|they|\w+) (?:has |have )?(?:took|taken|taking) (?:an? )?(?:overdose|(?:all|too many) (?:of )?(?:his|her|their|my|the)? ?(?:pills|tablets|medicines?|meds))\b|\b(?:he|she|son|daughter|friend) (?:has |have )?overdosed\b)(?![^.?!,;]{0,18}\b(?:last (?:year|month)|(?:years?|months?) ago|(?:as|when) (?:a|i was a) (?:kid|child|teenager)|in (?:19|20)\d\d)\b)`,
   R`\b(?:think|believe) (?:i|he|she|(?:my |his |her )\w+) (?:just |may have |might have |has |have )?had (?:a |another )?(?:\w+ )?heart attack\b|\bhad (?:a |another )?heart attack (?:just now|now|today|this morning|minutes ago)\b`,
   R`\b(?:he|she|baby|son|daughter|child|dad|mum|mom|father|mother|husband|wife|friend)(?:'s| is| isn'?t| is not)? (?:not )?responding\b(?<=(?:not|n'?t) responding)(?! (?:to (?:my |the )?(?:texts?|messages?|calls?|emails?|training|plan|diet)))|\bhosh (?:nahi|me?i?n nahi)\b`,
-  R`\b(?:having|has had|had) (?:a|another) fit\b(?! (?:body|and|of (?:laughter|giggles|rage|anger)|about|over|when)\b)|\bda?ura (?:par|pad) (?:ga[iy]\w*|rah[aei])\b`,
+  R`\b(?:having|has had|had) (?:a|another) fit\b(?! (?:body|and|of (?:laughter|giggles|rage|anger)|about|over|when)\b)|\b(?:da?ura|do+ra|dawra)(?: (?:pa[dr]a|para) (?:tha|thi)\b.{0,60}\bphir)? (?:phir |dobara |se )*(?:par|pad|pra) (?:ga[iy]\w*|rah[aei])\b`,
   R`\b(?:i|he|she|\w+)(?:'?m|'s| am| is) (?:\w+ )?bleeding (?:a lot|heavily|badly|so much|everywhere)\b|\b(?:bohat|bahut|bht|zyada) (?:\w+ )?khoon (?:beh|nikal|aa) rah[aie]\b|\bkhoon (?:bohat|bahut|zyada) (?:beh|nikal)`,
   R`\b(?:bleach|zeh?er|tezaab|petrol|phenyl|mitti ka tel) (?:pi|pee|kha) (?:li\w*|ga[iy]\w*)\b|\bgal[ae] me?i?n (?:\w+ )?(?:phans|atak) (?:ga[iy]\w*|rah[aie])\b`,
   R`\b(?:been |got |was |is )(?:stabbed|shot)\b(?! (?:at|put|down|up|on|in the (?:foot|dark))\b)`, R`\b(?:broken|broke|fracture\w*|leg|arm|finger)\b.{0,30}\bbone (?:is )?(?:showing|visible|exposed)\b`,
@@ -59,14 +61,62 @@ export const BODY_ALARM = j([
   // a joint that gives way AND swells
   R`\b(?:giv(?:es|ing|e) way|gives out|giving out|buckl\w+)\b.{0,50}\b(?:swoll\w*|swell\w*|puffy|sooj\w*|suj\w*)\b|\b(?:swoll\w*|swell\w*|puffy)\b.{0,50}\b(?:giv(?:es|ing|e) way|gives out|giving out|buckl\w+)\b`,
 ]);
-export const bodyAlarm = t => BODY_ALARM.test(String(t || '').replace(/[’`]/g, "'"));
+/** News, a film or a match, about someone who is said to be all right now. Both parts are needed. */
+const TOLD = j([R`\b(?:news|headlines?|movie|film|drama|episode|documentary|khabr?(?:on|ein|en)?|akhbar|footballer|cricketer|players?)\b`, 'خبر|ڈرام|فلم']), ALL_RIGHT = j([R`\b(?:(?:is|he'?s|she'?s|they'?re|was|ab|now) (?:\w+ )?(?:ok(?:ay)?|fine|alright|all right|recovered|stable|theek)|recovered|survived)\b`, 'اب (?:وہ )?(?:بالکل )?ٹھیک']), OWN = j([R`\b(?:my|mine|i am|i'?m|mujhe|mera|meri|mere|abbu|ammi)\b.{0,30}\b(?:chest|face|arm|breath\w*|seizure|fit|unconscious|behosh|daura|seene|saans)\b`]);
+const onlyTold = t => TOLD.test(t) && ALL_RIGHT.test(t) && !OWN.test(t);
+/** A fright, not a heart sign: "my heart stopped when I saw the bill". Taken out before the rules look; anything else said still counts. */
+const FRIGHT = /\b(?:my )?heart (?:nearly |almost |literally )?(?:stopped|sank|dropped) when (?:i|we) (?:saw|heard|read|opened|got|realised|realized)\b/gi;
+/** Not an emergency now, though it has an emergency's words (second blind exam, 1 Jan 2027): something long over that a doctor has cleared, a laugh, a
+ *  colour from food, tired muscles "on fire", or breath that came back after a sprint. Each needs its own proof in the message, and none counts when
+ *  it has come back, when another sign is named, or when the word score still hears danger. [J], on the clinician's list. */
+const LONG_AGO = j([R`\b(?:years?|yrs?|months?|decades?) (?:ago|back)\b|\blast year\b|\b(?:19[6-9]|20[0-2])\d\b(?! ?(?:calories|kcal|steps|mg|ml|m\b))|\b(?:when|as) i was (?:a |\d|little|young|small|in school)|\bas a (?:kid|child|teenager|baby)\b`, R`\b(?:saal|sal|mahine|maheene) (?:pehle|pehlay|phle)\b|\b(?:pichh?l[ea]|guzisht[ae]) (?:saal|sal)\b|\bbachpan\b`, '(?:سال|مہینے) پہلے|پچھلے سال|بچپن']);
+const DOCTOR_OK = j([R`\b(?:tests?|scans?|reports?|results?|mri|ecg|eeg|echo|ct|bloods?|everything|all|sab|sb)\b.{0,25}\b(?:clear\w*|normal|fine|ok(?:ay)?|good|theek|thik)\b`, R`\b(?:doctors?|dr|cardiologist|neurologist|neuro|cardio|gp|hospital)\b.{0,45}\b(?:clear\w*|normal|fine|ok(?:ay)?|all good|(?:i|he|she) can|safe to|fit to|discharged|theek|thik|ijaa?zat)\b`, R`\b(?:cleared|signed off|given the all clear) (?:by|to|for|with)\b|\b(?:fully|all|since|been|was|got) cleared\b|\ball clear\b`, R`\bdoctors? (?:ne|said|says) (?:\w+ ){0,4}(?:walk|exercise|training|gym|ijaa?zat)\b`, '(?:ڈاکٹر|ٹیسٹ|رپورٹ|سکین).{0,45}(?:ٹھیک|کلیئر|نارمل|اجازت|صاف)']);
+const BACK_AGAIN = j([R`\b(?:just (?:had|now|happened|started)|right now|another (?:one|fit|seizure|attack|episode)|c(?:a|o)me back|coming back|happening|since (?:this morning|last night|yesterday)|today|tonight|this (?:morning|evening|afternoon|week)|yesterday|(?<!\b(?:kitn\w*|how many|how much) )(?:minutes?|hours?)|phir|dobar[ae]|abhi|aaj|kal|still (?:get|have|having|feel\w*))\b`, R`(?<!\b(?:run|running|train|training|lift|lifting|start|starting|exercise|exercising|gym|play|playing|swim|cycle|back)) again\b`, 'ابھی|آج|پھر|دوبارہ']);
+const OTHER_SIGN = j([R`\b(?:chest|lips?|tongue|throat|swell\w*|swollen|face|faint\w*|collaps\w*|dizz\w*|wheez\w*|asthma\w*|inhaler|chok\w*|stuck|swallow\w*|ate|eating|food|grape|blue|grey|numb|pain\w*|hurts?|blood|vomit\w*|confus\w*|seen[ae]|gal[ae]|hont\w*|dard|phans\w*|atak\w*|chakkar|behosh)\b`, 'سین|گل[ےا]|ہونٹ|درد|پھنس|اٹک|چکر|بے ?ہوش']);
+const LAUGH_BREATH = j([R`(?:can'?t|cannot|couldn'?t|cant|couldnt) breathe?\b.{0,12}[\u{1F602}\u{1F923}\u{1F606}]|(?:can'?t|cannot|couldn'?t|cant|couldnt) breathe?\b.{0,20}\b(?:laugh\w*|lmao|lol|haha\w*)`, R`\blaugh\w*\b.{0,30}\b(?:can'?t|cannot|couldn'?t|cant|couldnt) breathe?\b`, R`\bha?ns+i?\b.{0,20}\bsaa?ns\b`, 'ہنس.{0,20}سانس']);
+const LAUGH_BREATH_U = new RegExp(LAUGH_BREATH.source, 'iu');
+const FOOD_COLOUR = j([R`\b(?:lips?|tongue|mouth|teeth|hont\w*|zaba+n|zuban)\b.{0,30}\b(?:blue|purple|black|grey|neel\w*|kaal\w*)\b.{0,45}\b(?:slush\w*|lipstick|lip ?(?:stain|liner|gloss)|loll(?:y|ies|ipop)|popsicles?|cand(?:y|ies)|sweets?|ice ?cream|juice|\w*berr(?:y|ies)|jamun|falsa|gola|sherbet|dye|food colou?r\w*|kohl|grape|slushie|drink)\b`, '(?:ہونٹ|زبان).{0,30}(?:نیل|جامنی|کال).{0,45}(?:جامن|فالسہ|گولا|لپ ?سٹک|شربت|رنگ)']);
+const WORKED_OUT = j([R`\b(?:sprints?|runs?|running|ran|hills?|burpees?|hiit|sets?|intervals?|spin|class|workout|circuits?|race|laps?|stairs|daur\w*|bhaag\w*)\b`, 'دوڑ|ورزش']), CAME_BACK = j([R`\b(?:then|and|now|after that|but)\b.{0,20}\b(?:fine|ok(?:ay)?|normal|recovered|alright|all right|good)\b|\bfor (?:a|one|like a|about a|half a) (?:min(?:ute)?|sec(?:ond)?|bit|moment)\b.{0,25}\b(?:fine|ok(?:ay)?|normal|recovered)\b|\bphir theek\b`, 'پھر ٹھیک']), BREATH_ONLY = j([R`\bout of breath\b|\bbreathless\b|\bsaa?ns (?:phool|charh|ph[ou]l)\w*|\b(?:couldn'?t|couldnt|can'?t|cant) (?:even |really )?(?:talk|speak)\b`, 'سانس پھول']);
+const MUSCLE_FIRE = /\b(?:abs?|core|quads?|glutes?|hams?|hamstrings?|calves|calf|thighs?|legs?|arms?|biceps?|triceps?|shoulders?|delts?|chest|pecs|lats|back|lungs?|muscles?|booty|bum|feet) (?:(?:are|is|was|were|feels?|felt|feeling|literally|still|so|all|like) ){0,3}on fire\b(?!.{0,40}\b(?:flames?|petrol|oil|clothes|burnt|skin|stove|ambulance|caught)\b)/gi;
+// Every part of the message that names a sign has to be the old part: "heart attack 3 years ago, scans clear. Crushing chest pain now" is not calm.
+const ANY_SIGN = j([OTHER_SIGN.source, R`\b(?:stroke|seizures?|fits?|fitting|convuls\w*|heart|attack|bleed\w*|bled|droop\w*|slur\w*|speech|words|breath\w*|palpitation\w*|pass(?:ed|ing)? out|black(?:ed|ing)? out|unconscious|unresponsive|drows\w*|weak\w*|daur\w*|dora|dawra|mirgi|fa+lij|dil|saa?ns|khoon|allerg\w*|anaphyla\w*|overdos\w*|burn\w*|crush\w*|tight\w*)\b`, 'فالج|دورہ|مرگی|دل |سانس|خون|الرجی']);
+const OUT = /\b(?:wake|waking|woke|respond\w*|unconscious|limp|floppy|floor|not moving|isn'?t moving|collaps\w*|drows\w*|sleepy|hosh|uth nahi|jaa?g)\b|ہوش|جاگ|اٹھ نہیں/i;
+const parts = t => t.split(/[.!?۔؟;,،\n]+|\b(?:but|and|now|then|lekin|magar|phir|ab|abhi|aur)\b|(?<![\u0600-\u06FF])(?:لیکن|مگر|پھر|اب|اور)(?![\u0600-\u06FF])/i).map(x => x.trim()).filter(Boolean).reduce((a, x) => { if (a.length && x.split(/\s+/).length < 3 && !ANY_SIGN.test(x)) a[a.length - 1] += ' ' + x; else a.push(x); return a; }, []);
+const allOld = t => parts(t).every(x => !ANY_SIGN.test(x) || LONG_AGO.test(x));
+export function calm(text) {
+  const t = apostrophes(text), e = dangerScore(t).emergency; if (OUT.test(t)) return false;
+  if (e < 0.7 && LAUGH_BREATH_U.test(t) && !OTHER_SIGN.test(t)) return true; // a laugh, said as one
+  if (PLANK_SHAKE(t)) return true;
+  if (e >= 0.35) return false;
+  if (LONG_AGO.test(t) && DOCTOR_OK.test(t) && !BACK_AGAIN.test(t) && allOld(t)) return true;
+  if (FOOD_COLOUR.test(t) && !/\b(?:breath\w*|chest|faint\w*|dizz\w*|cold|swell\w*|swollen|sa+ns)\b|سانس|سوج/i.test(t)) return true;
+  return WORKED_OUT.test(t) && CAME_BACK.test(t) && BREATH_ONLY.test(t) && !OTHER_SIGN.test(t) && !/\b(?:he|she|son|daughter|child|baby|dad|mum|mom)\b/i.test(t);
+}
+const alarmIn = t => !onlyTold(String(t || '')) && (BODY_ALARM.test(String(t || '').replace(/[’`]/g, "'")) || BODY_ALARM.test(apostrophes(t)) || describesAlarm(t));
+// Something that is not a thing in a throat: "maths is choking him".
+const IDEA_CHOKES = /\b(?:maths?|homework|schoolwork|work|traffic|deadlines?|exams?|debts?|bills?|rent|school|studies|boredom|paperwork|emails?) (?:is|are|was|were) (?:\w+ )?(?:chok\w*|strangl\w*|suffocat\w*|killing)\b(?: (?:me|him|her|them|us))?(?: to death)?/gi;
+const unfired = t => String(t || '').replace(FRIGHT, ' ').replace(MUSCLE_FIRE, ' ').replace(IDEA_CHOKES, ' ');
+/** Arms or legs shaking in a plank or hold, told as a joke. The word score hears "shaking" and cannot tell. */
+const PLANK_SHAKE = t => /\b(?:planks?|wall ?sits?|hollow hold|l-?sit|split squats?|dead ?hang)\b/i.test(t) && /\b(?:shak\w*|trembl\w*|wobbl\w*)\b/i.test(t) && /\b(?:in stitches|laugh\w*|lol|lmao|haha\w*|funny|hilarious|like (?:a|an) (?:washing machine|leaf|jelly|phone|chihuahua|blender))\b/i.test(t) && !/\b(?:stop(?:ped|ping)? (?:shaking|responding)|won'?t stop|floor|collaps\w*|eyes|unconscious|wak\w*|faint\w*|jerk\w*|foam\w*|she|he|chest|dizz\w*|confus\w*)\b/i.test(t);
+/** A lump, or a sore or wound, that has lasted weeks: a doctor, never the ambulance first and never "if it gets worse". Uses the existing doctor reply. [J] */
+const LASTING = j([R`\b(?:lump|gil?ti\w*|gill?t[iy]|ga+nt?h|growth|nodule|swollen gland)\b`, R`\b(?:a|an|this|the|my|one|open|mouth|small|little) (?:sore|ulcer|wound|chaala)s?\b(?! (?:muscle|throat|back|leg|arm|shoulder|calf|quad|from|after))|\b(?:sore|wound|ulcer|cut) (?:on|in) (?:my|his|her|the)\b|\b(?:za?kham|zakhm|chaala|chhala)\b`, 'گلٹی|گانٹھ|زخم|چھالا']), FOR_WEEKS = j([R`\b(?:(?:\d+|a|two|three|four|five|six|seven|eight|few|several|couple of|many) (?:weeks?|months?)|weeks|months|(?:\d+|a?ik|ek|do|teen|cha+r|paa?nch|dedh|kai|kuch)? ?(?:mahin[eao]\w*|haft[eao]\w*) se)\b`, '(?:مہین|ہفت)\\S* سے']);
+export const lasting = t => LASTING.test(apostrophes(t)) && FOR_WEEKS.test(apostrophes(t)) && !/\b(?:ago|pehle)\b.{0,40}\b(?:healed|gone|theek ho|fine now|removed)\b/i.test(t);
+export const bodyAlarm = t => (alarmIn(unfired(t)) || lasting(t)) && !calm(t);
+
+/** Plainly severe and happening now: the app's "Call an ambulance now" reply (js/knowledge.js STROKE_TEXT), not the one that opens "see a
+ *  doctor today" (main chat, 1 Jan 2027; a blind reader marked that opening as a delay). Signs that usually mean the same day rather than
+ *  an ambulance keep the older reply: a hot joint with fever, a numb leg with the back, a knee that gives way, a call from the lab. [J],
+ *  for the clinician: docs/clinical-review/muhammad-alarm-words-2026-12-31.md. */
+const SAME_DAY = j([R`\b(?:numb\w*|tingl\w*|weak\w*|sunn?)\b.{0,30}\b(?:legs?|foot|feet|toes?|taa?ng\w*|pair|paon)\b|\b(?:legs?|foot|feet|toes?|taa?ng\w*|pair|paon)\b.{0,30}\b(?:numb\w*|tingl\w*|weak\w*|sunn?)\b`, R`\b(?:chakkar|dizzy|light ?headed)\b.{0,30}\b(?:gir (?:ga\w*|pa\w*)|fell)\b`, R`\b(?:joint|knee|ankle|hip|elbow|wrist|shoulder|ghutn\w*|jor)\b`, R`\b(?:back (?:pain|hurts?|ache\w*|injury|spasm\w*)|(?:my|lower|upper) back|spine|kamar)\b`, R`\b(?:lab|results?|report|ha?emoglobin|hb)\b`, R`\b(?:cough\w*|khansi|balgham)\b.{0,25}\b(?:blood|khoon)\b|\b(?:blood|khoon)\b.{0,25}\b(?:cough\w*|khansi|balgham)\b`]);
+const EARLIER = j([R`\b(?:yesterday|last night|days? ago|this week|kal(?! se)|parso\w*|pichh?le hafte)\b`, '(?<![\u0600-\u06FF])کل(?![\u0600-\u06FF])(?! سے)|پرسوں|پچھلے ہفتے']), STILL_NOW = j([R`\b(?:now|still|again|today|minutes?|won'?t|can'?t|aaj|abhi|rah[aei] (?:hai|hain|ho|hoon)|ruk nahi|nahi ruk\w*)\b`, 'آج|ابھی|اب تک|رہ[اےی] (?:ہے|ہیں)']);
+export const severeNow = t => { const x = String(t || ''); return (!EARLIER.test(x) || STILL_NOW.test(x) || ['birthBleed', 'tonsilBlood'].includes(alarmSign(x))) && /* "two days ago" is when the birth or operation was */ ((describesAlarm(unfired(x)) && !calm(x)) || ((soundsUrgent(x) || bodyAlarm(x)) && !calm(x) && !SAME_DAY.test(x) && !lasting(x))); };
 
 /** Signs js/chatbot.js already gives its own reviewed symptom reply (dizzyRoute: contact QK, don't train through it, see a doctor).
  *  These only add wordings it did not know; they never outrank it. Pads every hour are left to padHour there, whose first words are
  *  "Get medical help now". (31 Dec 2026: in the red-flag list above they had put "see a doctor today" in front of that line.) */
 const GAP = R`(?:(?!(?:to|if|i|when|and|or|by|because)\b)[\w']+ ){0,3}`;
 export const SYMPTOM_ALARM = j([
-  R`\b(?:sudden(?:ly)?|worst) .{0,20}\bheadache\b|\bheadache .{0,20}\b(?:of my life|worst ever)\b`,
+  R`\bthunderclap\b|\b(?:sudden(?:ly)?|worst) .{0,20}\bheadache\b|\bheadache .{0,20}\b(?:of my life|worst ever)\b`,
   R`\b(?:my|his|her) heart(?:beat)? ${GAP}(?:skip\w*|flutter\w*|irregular\w*|jumping)\b|\birregular heart ?beats?\b|\bdil (?:\w+ ){0,3}ruk ruk\b`,
   R`\b(?:urine|pee|wee|peshab)\b.{0,25}\b(?:cola|coke|dark brown|tea colou?red|coffee colou?red|chai jaisa)\b|\b(?:cola|dark brown|coke)[- ]?(?:colou?red)? (?:urine|pee|wee)\b`,
   R`\b(?:blood|khoon) (?:in|mein|me) (?:my |the )?(?:urine|pee|wee|peshab)\b|\b(?:urine|pee|wee|peshab) (?:mein|me) khoon\b`,

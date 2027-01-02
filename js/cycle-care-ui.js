@@ -5,6 +5,7 @@ import * as CS from './cycle/status.js';
 import { healthFlagsOf, setCycleConditions, cycleConditions } from './health-profile.js';
 import { fuelHeld, setFuelHold, fuelPaused, recordFuelPause, restoreFuelHold, setHungerHold, hungerUntilNow, hungerHeld } from './nutrition-targets.js';
 import { targets } from './nutrition.js';
+import { trainingTimes } from './workouts.js';
 import { decideToday } from './brain-today.js';
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -76,9 +77,11 @@ export function gapSaid(on, now = Date.now()) {
 const pad = n => String(n).padStart(2, '0');
 function localDay(t) { const d = new Date(t); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; }
 function loadAndEnergy(S, now) {
-  const trainingDays = [...(S.sessions || []).filter(x => !x.demo).map(x => x.at), ...(S.runs || []).map(r => r.at || r.start).filter(Boolean)];
+  const trainingDays = trainingTimes(S, now);
   return { load: CS.trainingLoad({ trainingDays, now }), energy: CS.energyAvailability({ food: S.food?.log || [], trainingDays, weightKg: +S.profile?.weightKg, bodyFat: +S.profile?.bodyFat || undefined, now }) };
 }
+/** Is she logging too little food for her training (the same reading as the card above)? For Cycle's training guide (1 Jan 2027). */
+export const lowFuel = (S, now = Date.now()) => loadAndEnergy(S, now).energy?.low === true;
 // One offer a day (23 Dec 2026, acceptance journey 04): any choice she already answered on Home today counts as asked,
 // and so does a choice Home is showing now (the check-in offer). Training's card then does not offer a second one.
 const brainAnswered = (S, day) => Object.keys(S?.dayBrain?.offers?.[day] || {}).length > 0;

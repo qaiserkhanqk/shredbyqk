@@ -39,7 +39,7 @@ function doneToday(id, S, now) {
   if (id === 'mind') return on((S.calm || []).filter(c => !c?.aborted)) || /* a stopped timer is not a tick (17 Dec 2026) */ (S.reflect?.gratitude || []).some(g => g.day === localDay(now) || (g.at && dayOf(g.at) === today));
   if (id === 'rehab') return rehabOn(S, localDay(now), { now }) === 'completed'; // 29 Dec 2026: it read two lists no programme has, so it never ticked
   if (id === 'brain') return on(realGames(S.brain?.games)) || on(S.brain?.drills);
-  if (id === 'fitness') return on(S.classes) || on(S.run?.log) || on((S.sessions || []).filter(x => !x.demo));
+  if (id === 'fitness') return on(S.classes) || on(S.run?.log) || on((S.runs || []).filter(r => !r?.internal)) || on((S.sessions || []).filter(x => !x.demo));
   if (id === 'lose') return eatenEntries(S.food?.log, now).filter(x => dayOf(x.at) === today).length >= 3;
   if (id === 'sport') { const c = S.combine || {}; return Object.values(c.history || {}).some(h => on(h)) || Object.values(c.results || {}).some(r => r && r.at && dayOf(r.at) === today) || (!!S.program?.id?.startsWith?.('ath-') && on(S.program.log)); }
   if (id === 'mobility') return (S.classes || []).some(x => x.at && dayOf(x.at) === today && /pilates|mobility|stretch|yoga/i.test(`${x.name} ${x.routine}`));

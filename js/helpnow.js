@@ -2,7 +2,7 @@
 // The help screen works offline from numbers bundled in the app (js/safety.js). Nothing here is sent anywhere,
 // scored, or used to guess how someone feels. The emergency wording needs clinical review before release
 // (docs/review/implementation-ledger.md); the numbers must be checked against official sources before every release.
-import { healthFlagsOf } from './health-profile.js';
+import { phoneFlagsOf } from './health-profile.js';
 import { NUMBERS } from './safety.js';
 import { CITIES_BY } from './cities.js';
 
@@ -102,7 +102,7 @@ export const SMALL_STEPS = Object.freeze(['Drink a glass of water', 'Step outsid
  *  declared kidney or heart condition, or blood-pressure medicine: the same rule as js/brain-today.js fluidText), and
  *  seated versions when they chose seated only (Profile, S.profile.seated). */
 export function smallSteps(S) {
-  const p = S?.profile || {}, f = healthFlagsOf(S); // the one shared reader (js/health-profile.js, 23 Dec 2026)
+  const p = S?.profile || {}, f = phoneFlagsOf(S); // the one shared reader (js/health-profile.js, 23 Dec 2026)
   const fluid = !!(p.fluidLimit || f.has('bpMeds') || f.has('bp') || f.has('kidney') || f.has('heart')), seated = !!p.seated;
   return SMALL_STEPS.filter(s => !(fluid && /\bdrink\b/i.test(s))).map(s => !seated ? s
     : s === 'Stand up and stretch your arms' ? 'Stretch your arms up where you sit'

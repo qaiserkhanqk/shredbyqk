@@ -249,6 +249,8 @@ export function series(S, id, rangeId = '1m', o = {}) {
   const R = RANGES.find(r => r.id === rangeId) || RANGES[1], n = Math.min(366, R.days);
   if (id === 'burn') {
     const pts = arr(S.food?.adapt?.history).filter(h => +h?.tdeeEst > 0 && h.at <= now && h.at >= now - n * DAY).map(h => ({ at: h.at, v: +h.tdeeEst }));
+    // Too few check-ins kept: the same estimate, worked out at the end of each past week from what was logged by then (1 Jan 2027).
+    if (pts.length < 2 && +o.burn > 0 && o.burnAt) { pts.length = 0; for (let w = Math.min(26, Math.floor(n / 7)); w > 0; w--) { const at = now - w * 7 * DAY, v = +o.burnAt(at); if (v > 0) pts.push({ at, v }); } }
     if (+o.burn > 0) pts.push({ at: now, v: +o.burn });
     return { id, kind: 'line', pts, dots: pts, target: null, value: +o.burn > 0 ? +o.burn : null };
   }

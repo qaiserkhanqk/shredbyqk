@@ -97,15 +97,17 @@ async function shortFlow(p, o, route, tap) {
   if (route === 'sport' && o.level) await tap(`#obLevels [data-level=${o.level}]`);
   if (route === 'sport' && o.season) await tap(`#obSeason [data-season=${o.season}]`);
   if (o.days) await tap(`#obDaysN [data-daysn="${o.days}"]`);
+  // 1 Jan 2027 (QK: "Yes, add it"): the simple layout asks how long they have been training and waits for it. o.exp: 'starting' | 'returning' | 'regular' | 'advanced'.
+  if (o.exp || await p.evaluate(() => document.documentElement.dataset.homesimple === '1')) await tap(`#obLen [data-exp=${o.exp || 'regular'}]`);
   await tap('#obTrainNext');
 }
 /** Answers the "Cycle & life stage" card when sign-up shows it (adult, Female); does nothing when it is not shown. */
 async function passLife(p, life = 'skip', tap = async sel => { await p.click(sel); await p.waitForTimeout(60); }) {
-  await p.waitForSelector('#obHealth:not([hidden]) :is(#hpNext, [data-lc=continue])', { timeout: 5000 });
-  if (!(await p.$('#obHealth [data-lc=continue]'))) return false;
+  await p.waitForSelector('#obHealth:not([hidden]) :is(#hpNext, [data-lcp])', { timeout: 5000 });
+  if (!(await p.$('#obHealth [data-lcp]'))) return false;
   if (life === 'skip') { await tap('#obHealth [data-lc=skip]'); return true; }
   for (const id of life === 'none' ? ['none'] : life.picks || []) await tap(`#obHealth [data-lcp=${id}]`);
-  await tap('#obHealth [data-lc=continue]');
+  if (await p.$('#obHealth [data-lc=continue]')) await tap('#obHealth [data-lc=continue]'); // the members' one-page card has no Continue (1 Jan 2027)
   if (await p.$('#obHealth [data-lc=use]')) await tap(`#obHealth [data-lc=${life.use === false ? 'dont' : 'use'}]`);
   if (await p.$('#obHealth [data-lc=fuSkip]')) await tap('#obHealth [data-lc=fuSkip]');
   return true;

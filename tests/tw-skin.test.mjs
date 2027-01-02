@@ -62,6 +62,10 @@ const dimScan = S.aggregate(looksOf({ noise: 0.65, skin: [92, 66, 55] }));
 ok('a dark, clean scan: signs are left out for the light, never for grain', dimScan.ok && dimScan.withheld.some(w => w.why === 'dim') && !dimScan.withheld.some(w => w.why === 'grain'), dimScan.ok ? dimScan.withheld.slice(0, 6) : dimScan.reason);
 ok('a grainy, bright scan is still called grain', grainy.withheld.every(w => w.why !== 'dim'), grainy.withheld.slice(0, 6));
 ok('before the scan it asks for a clear face: glasses, mask, hair and hands', ['glasses', 'mask', 'hair', 'hands'].every(w => S.CLEAR_FACE.toLowerCase().includes(w)));
+// 1 Jan 2027: the scanner reads a hat as skin, so both places that ask for a clear face name it.
+{ const { GUIDE } = await import('../js/photo-guide.js'); const frame = GUIDE.face.steps.find(x => x.id === 'frame').text;
+  ok('a hat is named too, on the scan and in the photo guide', [S.CLEAR_FACE, frame].every(t => /\bhat\b/i.test(t)));
+  ok('the scan and the photo guide say it in the same words', frame.startsWith(S.CLEAR_FACE)); }
 
 /* ---------- 3. Comparisons: nothing unread is compared ---------- */
 const tr = K.trend([savedGood, savedGrainy]);

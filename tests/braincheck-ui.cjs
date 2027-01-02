@@ -20,6 +20,10 @@ const REASSURE = /little low mood|low range|in the low range/i;
     await c.route('https://shred.local/**', r => { let u = new URL(r.request().url()).pathname; if (u === '/') u = '/index.html'; const f = path.join(ROOT, u); if (!fs.existsSync(f)) return r.fulfill({ status: 404, body: '' }); r.fulfill({ status: 200, body: fs.readFileSync(f), headers: { 'content-type': TYPES[path.extname(f)] || 'application/octet-stream', 'cache-control': 'no-store' } }); });
     await c.route(/supabase\.co|fonts\.(googleapis|gstatic)\.com/, r => r.fulfill({ status: 200, body: '' }));
     const p = await c.newPage(), errs = []; p.on('pageerror', e => errs.push(e.message)); p.on('dialog', d => d.accept());
+    // 1 Jan 2027, deliberate (QK: simple pages): members now get one question at a time, behind a tap. "Item 9 first, the rest blank" can only be
+    // done on the long form, so this file opens that one. The members' pages are in tests/longevity-simple-ui.cjs: Help now on every question,
+    // and a self-harm answer shows help at once, before saving.
+    await p.addInitScript(() => { try { localStorage.setItem('qk_meopen', '1'); } catch {} });
     await p.goto('https://shred.local/'); await p.waitForSelector('#obMake', { state: 'visible', timeout: 20000 });
     const flags = await p.evaluate(() => localStorage.getItem('shred_launch_flags_v1'));
     check('default build: no launch-switch override stored', flags === null, flags);

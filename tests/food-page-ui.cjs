@@ -15,7 +15,8 @@ let bad = 0; const check = (m, ok, d = '') => { if (!ok) bad++; console.log(`${o
     const st = () => p.evaluate(() => ({ amount: document.querySelector('#fsAmount')?.value, serve: document.querySelector('#fsServe')?.textContent, kcal: +document.querySelector('.fs-kcal .num')?.textContent.replace(/[^\d]/g, ''), focus: document.activeElement?.id }));
     const log = () => p.evaluate(() => window.__shred.S.food.log.map(e => ({ id: e.id, name: e.name, servings: e.opts?.servings, kcal: Math.round(e.kcal) })));
     await p.click('.tabs [data-tab=food]'); await wait();
-    await p.tap('#foodSearch'); await wait();
+    await p.tap('[data-dock=search]'); await wait(); // 1 Jan 2027, deliberate (QK: Nutrition like MacroFactor): the search box is on the add page, one tap from the bar
+    check('the search box is ready to type in', await p.evaluate(() => document.activeElement.id) === 'foodSearch');
     const last = (await p.evaluate(() => [...window.__shred.S.food.log].sort((a, z) => z.at - a.at)[0].name));
     check('recent foods show under the box, the last one logged first', (await p.innerText('#foodAdd [data-pick^="rec:0"] b')) === last, last);
     await p.type('#foodSearch', 'roti', { delay: 20 }); await wait();

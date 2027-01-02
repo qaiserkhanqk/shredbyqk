@@ -9,7 +9,9 @@
 //     phase is guessed: no "day 14", no count-back from the next period.
 //   • Never shown with hormonal contraception, pregnancy, postpartum or breastfeeding, perimenopause, or
 //     another condition the user flagged.
-// No phase is ever labelled "confirmed", and no training or nutrition prescription is attached to a phase.
+// No phase is ever labelled "confirmed", and no nutrition advice is attached to a phase.
+// 1 Jan 2027: the phase STRIP (phase-training.js) now carries a Low or High training label, QK's product decision. It is a
+// guide: the studies do not support training by phase, and it changes no weight, set, plan or hold. This file gives none.
 import { periodOn, observedBleeding, SITUATIONS } from './model.js';
 import { estimateNext } from './predict.js';
 import { addDays } from './dates.js';

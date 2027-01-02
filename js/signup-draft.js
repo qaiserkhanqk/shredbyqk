@@ -30,6 +30,8 @@ export const MORE = Object.freeze([{ id: 'recomp', label: 'Body recomposition' }
 
 // Stage 4 choices.
 export const WORK = Object.freeze([['seated', 'Seated'], ['mixed', 'Mixed'], ['feet', 'On my feet'], ['physical', 'Physical work']]);
+/** "How long have you been training?" on the short sign-up's Your week page (QK, 1 Jan 2027). Same ids as EXPERIENCE. */
+export const LEN_PICK = Object.freeze([['starting', 'New'], ['returning', 'Coming back'], ['regular', 'Regular'], ['advanced', 'Advanced']]);
 export const EXPERIENCE = Object.freeze([['starting', 'Starting'], ['returning', 'Returning'], ['regular', 'Regular'], ['advanced', 'Advanced']]);
 
 // Which stage-5 answers belong to which route. Anything else (about you, lifestyle, food, health, safety) is shared.

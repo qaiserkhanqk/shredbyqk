@@ -75,7 +75,7 @@ test('the walk ships off, and the walking goal then uses Timed up and go', () =>
 test('correct keeps the date and the trail; delete leaves no result; a double tap is one record', () => {
   const S = person(), a = P.saveTrial(S, { test: 'chair', value: 11 }, { now: NOW, tz: TZ }), b = P.saveTrial(S, { test: 'chair', value: 11 }, { now: NOW + 500, tz: TZ }); assert.equal(b.duplicate, true); assert.equal(P.history(S).length, 1);
   P.correctTrial(S, a.rec.id, { value: 12 }, NOW + 1000); assert.equal(P.history(S)[0].value, 12); assert.equal(P.history(S)[0].at, NOW); assert.equal(P.history(S)[0].trail[0].was.value, 11);
-  P.deleteTrial(S, a.rec.id, NOW + 2000); assert.equal(P.history(S).length, 0); assert.ok(!JSON.stringify(S.lg.physical.log).includes('12'));
+  P.deleteTrial(S, a.rec.id, NOW + 2000); assert.equal(P.history(S).length, 0); assert.ok(!/:12[,}\]]/.test(JSON.stringify(S.lg.physical.log))); // the value 12, not a "12" inside a random id or a time (1 Jan 2027)
 });
 test('how stairs felt is kept apart from the test', () => { const S = person(); P.setGoal(S, 'stairs', '', NOW); P.saveTrial(S, { test: 'chair', value: 13 }, { now: NOW, tz: TZ }); P.saveDaily(S, 'easier', { now: NOW, tz: TZ }); assert.equal(P.history(S)[0].daily, undefined); assert.equal(P.lastDaily(S).ans, 'easier'); });
 

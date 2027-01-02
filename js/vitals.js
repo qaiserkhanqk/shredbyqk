@@ -1,5 +1,6 @@
 // Body check: heart rate and HRV from a fingertip on the phone camera, and a 3-minute alertness test.
 // Everything stays on the phone. Maths lives in hr.js (unit tested); this file is the camera, timing and screens.
+import { simple } from './steps.js';
 import { VITALS, stamp } from './alertness.js';
 import { col } from './theme.js';
 import { readProtoFlags } from './proto-flags.js';
@@ -59,7 +60,16 @@ function trendLine(kind, key, fmt) {
   return `<div class="vital-last"><span class="num">${fmt(last)}</span><span class="chip-note ${b.status}">${word}</span></div><span class="muted small">${fmtDay(last.at)} · ${list.length} reading${list.length > 1 ? 's' : ''}</span>`;
 }
 const gateNow = () => { try { return ctx.gate?.() ?? null; } catch { return null; } }; // audit A06: not readable = no activity card
+/** 1 Jan 2027 (QK: simple): name, time and one Start. The full words stay as the button's own name for a screen reader. */
+function easyCards() {
+  if (!simple()) return;
+  for (const [id, label] of [['vHr', 'Start'], ['vHrv', 'Start'], ['vHrv2', '2 min'], ['vPvt', 'Start']]) { const b = $('#' + id); if (!b || b.dataset.easy) continue; b.dataset.easy = '1'; b.setAttribute('aria-label', `${b.closest('.vital-card').querySelector('h2').textContent}: ${b.textContent}`); b.textContent = label; }
+  const names = ['Heart rate', 'HRV', 'Reaction time']; document.querySelectorAll('#vitals .vital-card h2').forEach((h, i) => { h.textContent = names[i] || h.textContent; });
+  const strap = $('#valCard'); if (strap && !strap.closest('#vAbout')) { const d = document.createElement('details'), clinic = strap.nextElementSibling; d.className = 'card'; d.id = 'vAbout'; d.innerHTML = '<summary><b>About these readings</b></summary><div class="stack" style="margin-top:10px"></div>'; strap.before(d); d.lastElementChild.append(strap); if (clinic?.matches('details')) d.lastElementChild.append(clinic); }
+  for (const e of document.querySelectorAll('#vitals .vital-card .eyebrow')) e.textContent = e.textContent.split('·').pop().trim();
+}
 export function renderVitals() {
+  easyCards();
   $('#vHrLast').innerHTML = trendLine('hr', 'bpm', v => `${v.bpm} bpm`);
   const avg = rollingHrv(ctx.S.vitals);
   // The 7-day average is the number to watch; a single morning moves around a lot.
@@ -67,7 +77,8 @@ export function renderVitals() {
   renderValidation();
   $('#vPvtLast').innerHTML = trendLine('pvt', 'speed', v => `${v.meanRT} ms`);
   const hs = heartState(ctx.S.vitals), el = $('#vResultPlan'), top = $('#vTop');
-  if (top) top.innerHTML = resultHTML(heartTiles(hs), { id: 'v', title: 'Your heart today', note: 'Camera readings, compared with your own normal.' });
+  if (top) top.innerHTML = resultHTML(heartTiles(hs), { id: 'v', title: 'Your heart today', note: simple() ? '' : 'Camera readings, compared with your own normal.' });
+  if (simple()) for (const [id, q] of [['#vHrLast', 'hr'], ['#vHrvLast', 'hrv']]) $(id).hidden = [...top.querySelectorAll('[data-lpres]')].some(e => e.dataset.lpres.startsWith(q === 'hr' ? 'r' : 'hrv')) || !ctx.S.vitals.some(v => v.kind === q); // said once, at the top
   if (el) el.innerHTML = planHTML(holdActivity(heartPlan(hs, { minor: ctx.S.profile?.ageBand === 'under18' }), gateNow()), { id: 'v', title: 'Your heart plan', lead: hs.rhrN ? 'Built from your readings.' : 'The basics for every heart. Measure your heart rate to fit it to you.' });
 }
 
@@ -291,7 +302,8 @@ export function measureCamera({ mode = 'hr', title } = {}) {
     try {
       // 60 fps where the phone allows it: beats are timed twice as finely as at 30 fps.
       stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' }, width: { ideal: 320 }, height: { ideal: 240 }, frameRate: { ideal: 60 } }, audio: false });
-    } catch { clearTimeout(noSignal); return retryLater('The camera isn\'t available. Allow camera access for this app in Settings, then try again.'); }
+    } catch { clearTimeout(noSignal); if (done) return; return retryLater('The camera isn\'t available. Allow camera access for this app in Settings, then try again.'); }
+    if (done) { stream.getTracks().forEach(t => t.stop()); return; } // cancelled while the camera was opening: it must not stay on (1 Jan 2027)
     track = stream.getVideoTracks()[0];
     fps = Math.round(track.getSettings?.().frameRate || 0);
     try { if (track.getCapabilities?.().torch) { await track.applyConstraints({ advanced: [{ torch: true }] }); torch = true; } } catch {}

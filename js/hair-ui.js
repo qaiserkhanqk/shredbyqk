@@ -8,6 +8,7 @@ import * as B from './bloods.js';
 import { uvEstimate as UV } from './skin.js';
 import { beauty, isMinor } from './beauty/profile.js';
 import * as FO from './beauty/focus.js';
+import { foodWords, dishFits } from './hair-foods.js'; // food allergies and diet (1 Jan 2027)
 import { readProtoFlags } from './proto-flags.js';
 import { checkHTML } from './longevity-plan.js'; // scalp scanner prototype (js/scalp-ui.js), OFF by default // today's focus and the red-flag sources (14 Dec 2026 5/5 work (hair))
 import * as SC from './scalp.js'; // newest comparable scalp result for the Scan scalp card (19 Dec 2026)
@@ -98,7 +99,7 @@ function focusHTML(s, kid) {
     let uv = null; try { uv = pl ? UV(pl.lat, pl.lng, new Date()) : null; } catch { uv = null; }
     const has = (q, o) => (Array.isArray(s.profile?.[q]) ? s.profile[q].includes(o) : s.profile?.[q] === o);
     const cyc = X.S.profile?.sex === 'female' && s.useCycle ? (starts ? { day: H.cycleDay(FO_KEY(Date.now()), starts), daysToNext: null } : null) : undefined;
-    f = FO.focus('hair', { ...FO.gather(X.S, { N: X.N, uv, bloods }), minor: kid, foodLow: foodLow(), losing: has('concerns', 'shedding') || has('concerns', 'thinning'), cycle: cyc });
+    f = FO.focus('hair', { ...FO.gather(X.S, { N: X.N, uv, bloods }), minor: kid, name: foodWords(X.S, s.profile?.diet), foodLow: foodLow(), losing: has('concerns', 'shedding') || has('concerns', 'thinning'), cycle: cyc });
   } catch { return ''; }
   if (!f.cards.length) return ''; // nothing to say today: say nothing
   return `<div class="stack" id="hrFocus" style="gap:6px"><div class="card-head"><b>Today's focus</b><span class="muted small">from your own logs</span></div>
@@ -145,14 +146,14 @@ export async function renderHair() {
       + (one ? (hold && (one.type === 'many' || back) ? '<button type="button" class="cta" data-hrnext>Next</button>' : '') + (asked.length ? '<button type="button" class="linkbtn" data-hrback>Back</button>' : '') : '<button type="button" class="cta" data-hrdone>Done</button>')
       : `<p class="small" style="margin:0">Answers saved on this phone.</p><button type="button" class="linkbtn" data-hredit>Change answers</button>`}`;
 
-  const cards = todo.length > 4 ? [] : H.plan(prof, { region: reg, minor: kid, lowFood: !!foodLow() });
+  const cards = todo.length > 4 ? [] : H.plan(prof, { region: reg, minor: kid, lowFood: !!foodLow(), name: foodWords(X.S, prof.diet) });
   $('#hrPlan').innerHTML = `${focusHTML(s, kid)}<div class="card-head"><b>Your hair care plan</b></div>
     ${cards.length ? cards.map(c => { const [line, rest] = split(c.text); return `<div class="hr-card" data-card="${c.id}"><b>${esc(c.title)}</b><span class="small">${esc(line)}</span>
       <details class="small"><summary class="linkbtn small">More</summary>${rest ? `<p style="margin:4px 0">${esc(rest)}</p>` : ''}<p class="muted" style="margin:4px 0">Why: ${esc(c.why)}</p></details></div>`; }).join('')
       : '<p class="muted small" style="margin:0" id="hrPlanNeed">Answer the questions above to see your plan.</p>'}
     ${cards.length && !kid ? '<p class="muted small" style="margin:0">Ingredients, not brands. No paid placements.</p>' : ''}`;
 
-  const hasDish = id => !!X.N?.DISH?.[id], fs = H.foods(prof, hasDish);
+  const hasDish = id => !!X.N?.DISH?.[id], fs = H.foods(prof, hasDish, dishFits(X.S));
   $('#hrFood').innerHTML = `<div class="card-head"><b>Foods with protein, iron or vitamin D</b></div>
     <div class="chips-wrap">${fs.map(f => `<span class="mchip">${esc(f.name)} <span class="muted">${f.why.map(w => ({ iron: 'iron', protein: 'protein', vitD: 'vitamin D' }[w])).join(', ')}</span></span>`).join('')}</div>
     <p class="muted small" style="margin:0">No single food makes the difference.</p>`;

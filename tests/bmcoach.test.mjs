@@ -31,4 +31,17 @@ check('out of view → "step back, whole body in view"', gone.some(s => /whole b
 const idle = run((px, el, step) => step === 'squat' ? new BodyMapDemo().frame(1000).map(p => ({ ...p })) : px);
 check('no squats when asked → one reminder, squats not counted', idle.some(s => / squat: Squat down slowly/.test(s)) && !idle.some(s => / squat: One/.test(s)), idle.filter(s => / squat/.test(s)).join(' | '));
 check('…and it never repeats itself more than once every 4 seconds', (() => { const ts = idle.map(s => +s.split(' ')[0]); return ts.every((t, i) => i === 0 || t - ts[i - 1] >= 0.9); })());
+// Stood facing the camera for the side-on squats: nothing measured can come of it, so nothing is counted (1 Jan 2027).
+const wide = (px, by) => { for (const [i, k] of [[11, -1], [12, 1]]) px[i].x += k * by; return px; };
+const faced = run((px, el, step) => (step === 'squat' ? wide(px, 120) : px)).filter(s => / squat: /.test(s));
+check('not side-on for the squats: told to turn, none counted', faced.some(s => /Turn side-on/.test(s)) && !faced.some(s => /One|Two|Three/.test(s)), faced.join(' | '));
+let flick = 0; const blink = run((px, el, step) => (step === 'squat' && ++flick % 9 === 0 ? wide(px, 120) : px)).filter(s => / squat: /.test(s));
+check('a single bad frame changes nothing: still counts three', blink.some(s => /Three\./.test(s)) && !blink.some(s => /Turn side-on/.test(s)), blink.join(' | '));
+// 1 Jan 2027: one taller reading at the start (a stray picture, or a person who then steps back) made the coach think they never stood up again: no squat was counted.
+const scale = (px, k) => { for (const p of px) { p.x = DEMO_W / 2 + (p.x - DEMO_W / 2) * k; p.y = DEMO_H / 2 + (p.y - DEMO_H / 2) * k; } return px; };
+const counts = said => ['squat', 'hinge', 'fsquat'].map(k => said.filter(s => new RegExp(` ${k}: (One|Two|Three)`).test(s)).length).join();
+const stray = run((px, el) => (el < 0.04 ? scale(px, 1.15) : px)); check('one taller reading at the start: every squat is still counted', counts(stray) === '3,2,2', stray.join(' | '));
+const back = run((px, el) => (el < 3.5 ? px : scale(px, 0.85))); check('steps back after standing still: every squat is still counted', counts(back) === '3,2,2', back.join(' | '));
+const between = run((px, el) => (el < 30.5 ? px : scale(px, 0.85))); check('steps back when turning to face the phone: the last two are still counted', counts(between) === '3,2,2', between.join(' | '));
+const early = run((px, el, step) => { if (step === 'arms' && el > 36.2) for (const i of [23, 24]) px[i].y += 60; return px; }); check('dips a little before being asked: still two, never three', counts(early) === '3,2,2', early.join(' | '));
 console.log(fails ? `${fails} FAILED` : 'bmcoach: all pass'); if (fails) process.exit(1);

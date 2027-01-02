@@ -62,4 +62,11 @@ check('sunscreen, cleanser and niacinamide stay for everyone', [member({ rx: ['c
   check('someone who never ticks builds up as before', used(34, {}) === 5 && used(34, undefined) === 5);
   check('without redness nothing changes', at(29, []) === 5 && at(29, [{ rule: 'redness', at: now + 5 * D, undone: true, undoneAt: now + 5 * D, declined: true }]) === 5); }
 
+/* A blurred face is refused (31 Dec 2026; found missing from version 352 by the 90-day members, 2 Jan 2027). */
+{ const S = await import('../js/skinscan.js'), w = 400, h = 500, lm = Array.from({ length: 478 }, () => ({ x: .5, y: .5, z: 0 })), { LM } = await import('../js/skincheck.js');
+  lm[LM.eyeOuterA] = { x: .25, y: .4, z: 0 }; lm[LM.eyeOuterB] = { x: .75, y: .4, z: 0 }; lm[LM.mouthA] = { x: .35, y: .7, z: 0 }; lm[LM.mouthB] = { x: .65, y: .7, z: 0 };
+  const img = f => { const data = new Uint8ClampedArray(w * h * 4); for (let i = 0; i < w * h; i++) { const [r, g, b] = f(i % w, i / w | 0); data.set([r, g, b, 255], i * 4); } return { data, width: w, height: h }; };
+  const smooth = S.cheekDetail(img((x, y) => [120 + x / 7.3 + y / 9.1, 80 + x / 5.7 + y / 8.3, 60 + x / 6.1 + y / 7.9].map((v, i) => v + .2 * Math.sin(x * 12.9 + y * 78.2 + i))), lm);
+  check('a face with no detail at all, only rounding and faint camera noise, is under the cut-off', smooth > .6 && smooth < S.FACE_SCAN.sharpMin, smooth);
+  check('the cut-off stays under the least sharp real face measured (1.22 of 207)', S.FACE_SCAN.sharpMin <= 1.2); }
 console.log(fails ? `${fails} failed` : 'all passed'); process.exit(fails ? 1 : 0);

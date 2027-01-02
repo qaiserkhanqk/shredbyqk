@@ -11,6 +11,7 @@
 // Diabetes, kidney disease, pregnancy, breastfeeding, or a medicine that can cause low blood sugar: the app does NOT
 // plan the fast. It says to plan it with the doctor (IDF-DAR 2021, PMID 35016991; ADA 2026 Rec 5.32–5.33).
 // Pure: no DOM or clock.
+import { nameFoods } from './food-names.js';
 import { guardsOf } from './nutrition-conditions.js';
 import { waterPlan } from './water.js';
 
@@ -35,7 +36,7 @@ export function ramadanDay(S = {}, o = {}) {
   const w = waterPlan(S, { trained: !!o.trainDay, ramadan: true, cycleStatus: o.cycleStatus || null });
   return {
     meals: [
-      meal('Sehri', 'close to dawn', 'Protein, slow carbohydrate and water: eggs or dahi, roti or oats, fruit. Go easy on salty and fried food, which make the day thirstier.'),
+      meal('Sehri', 'close to dawn', `Protein, slow carbohydrate and water: ${nameFoods(S, [['eggs', 'egg'], ['dahi', 'dairy'], ['daal']])}, ${nameFoods(S, [['roti', 'gluten'], ['oats', 'gluten']]) || 'rice'}, fruit. Go easy on salty and fried food, which make the day thirstier.`),
       meal('Iftar', 'at sunset', 'Water and dates first, then a proper plate with protein after Maghrib. Fried snacks are fine in a small portion beside the meal.'),
       meal('Late', 'after Taraweeh', 'A lighter meal or snack with protein, so the day\'s protein is spread over three sittings.'),
     ],

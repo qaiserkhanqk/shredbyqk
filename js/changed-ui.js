@@ -28,7 +28,7 @@ const safetyRow = () => `<div class="btn-row" role="group" aria-label="Safety" s
 function html() {
   const S = X.S, mode = choiceMode(S);
   if (view === 'menu') return `<h2 class="display h2">Something changed?</h2><p class="muted small">Pick what's true today. Your usual plan stays as it is unless you choose otherwise.</p>
-    <div class="ob-pick" role="group" aria-label="What changed?">${BR.CHANGED.map(o => `<button type="button" data-chg="pick:${o.id}"><b>${esc(o.label)}</b></button>`).join('')}</div>${safetyRow()}`;
+    <div class="ob-pick" role="group" aria-label="What changed?">${BR.CHANGED.map(o => `<button type="button" data-chg="pick:${o.id}"><b>${esc(o.label)}</b></button>`).join('')}${X.notToday?.() ? '<button type="button" data-chg="answer:rescheduled"><b>Another day</b></button><button type="button" data-chg="answer:missed"><b>Skip today</b></button>' : ''}</div>${safetyRow()}`;
   if (view === 'forward') { const wd = new Date().getDay(), ok = id => BR.proposal(S, id, { scope: 'forward', day: wd }).kind === 'change';
     const opts = [['time', 'Shorter sessions'], ['energy', 'One fewer day a week'], ['move', `Move my ${new Date().toLocaleDateString('en-GB', { weekday: 'long' })} session`]].filter(([id]) => ok(id));
     return `<h2 class="display h2">Going forward</h2><p class="muted small">Pick one. You'll see the plan before and after, and nothing changes until you accept.</p>
@@ -56,6 +56,7 @@ function onClick(e) {
   if (act === 'pick') { view = arg; more = false; return draw(); }
   if (act === 'menu') { view = 'menu'; more = false; return draw(); }
   if (act === 'more') { more = true; return draw(); }
+  if (act === 'answer') { X.closeSheet(); return X.answer?.(arg); } // the card then shows the answer and its Undo
   if (act === 'minutes') { X.closeSheet(); return void globalThis.__qkTimeToday?.(); } // 23 Dec 2026: the client's own number, previewed first (js/decision-ui.js)
   if (act === 'help') { X.closeSheet(); return X.go('help'); }
   if (act === 'stop') { X.closeSheet(); return X.stop?.(); }

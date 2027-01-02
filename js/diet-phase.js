@@ -70,7 +70,7 @@ export function note({ profile, adapt: A, weights = [], now = Date.now() }) {
 /** May the app offer a calorie cut to this person at all? The same holds as js/nutrition.js, plus an age line [J]. */
 // GLP-1 medicines already lower appetite, and the prescriber sets the pace (2025 expert advisory, 10.1002/oby.24336).
 const GLP1 = /\b(semaglutide|ozempic|wegovy|rybelsus|liraglutide|victoza|saxenda|tirzepatide|mounjaro|zepbound|dulaglutide|trulicity|exenatide|byetta)\b/i;
-const onGlp1 = p => GLP1.test(typeof p.meds === 'string' ? p.meds : (Array.isArray(p.meds) ? p.meds : []).map(m => (typeof m === 'string' ? m : m?.name || '')).join(' '));
+const onGlp1 = p => GLP1.test(p.medsAlso || '') || GLP1.test(typeof p.meds === 'string' ? p.meds : (Array.isArray(p.meds) ? p.meds : []).map(m => (typeof m === 'string' ? m : m?.name || '')).join(' '));
 export function mayCut(p = {}, tdee = 1, now = Date.now()) {
   return !onGlp1(p) && !(+p.age >= LIMITS.oldest) && !N.ownHeld({ ...p, dietGoal: 'lose', dietBreak: null }, tdee || 1, now);
 }

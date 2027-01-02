@@ -3,6 +3,7 @@
 // Nothing is logged and no calories are given, because an amount or the oil may be missing. It asks one short question,
 // then points to that day in Food. Pure: no network, no storage, the clock is handed in. tests/ai-journeys.test.mjs.
 import { localDay, addDay } from './local-day.js';
+import { notFood } from './not-food.js';
 
 const DAY = [[/\b(?:day before yesterday|parson)\b|پرسوں/i, 2], [/\b(?:yesterday|last night|kal(?: raat)?)\b|کل/i, 1]];
 const MEAL = [['Breakfast', /\b(?:breakfast|nashta|naashta)\b|ناشت/i], ['Lunch', /\b(?:lunch|dopahar)\b|دوپہر/i], ['Dinner', /\b(?:dinner|supper|last night|raat|iftar)\b|رات|ڈنر/i], ['Snack', /\b(?:snack|chai time)\b/i]];
@@ -17,7 +18,7 @@ const SIZE = /\b(?:\d+(?:\.\d+)?|half|aadha|aadhi|quarter|one|two|three|ek|aik|d
  * parse: the app's own food reader (js/foodtext.js parseMeal).
  */
 export function pastMealOf(text, { now = Date.now(), parse }) {
-  const t = String(text || '').trim(); if (!t || t.length > 300 || typeof parse !== 'function') return null;
+  const t = String(text || '').trim(); if (!t || t.length > 300 || typeof parse !== 'function' || notFood(t)) return null;
   const day = DAY.find(([re]) => re.test(t)), meal = MEAL.find(([, re]) => re.test(t));
   if (!day || !PAST.test(t) || FUTURE.test(t) || /\?|؟/.test(t)) return null;
   const parts = t.split(/[,،.;۔]+/).map(s => s.trim()).filter(Boolean), oil = parts.some(p => OIL.test(p) && NOT_KNOWN.test(p)) ? 'unknown' : null;

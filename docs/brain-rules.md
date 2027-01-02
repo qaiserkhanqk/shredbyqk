@@ -105,6 +105,7 @@ All thresholds in this section are [J] needs QK sign-off.
 - **recovery.hrv-and-sleep.** HRV z < −1 and sleep < 6 h. Lighter, one set fewer. Source: Plews et al. 2013; Kiviniemi 2007.
 - **recovery.hrv-low.** HRV z < −1. Lighter.
 - **recovery.rhr-high.** Resting HR ≥ +5 bpm and ≥ 2 SD. Lighter.
+- **recovery.early-signal.** (2027-01-01, on by QK) Two of three night signs off the member's own normal two nights running. An offer only: no setting changes, nothing is held, private from the coach. Limits [J], unsigned: `docs/clinical-review/early-signal.md`.
 - **recovery.very-short-sleep.** Sleep < 5 h. Lighter, earlier bed.
 - **recovery.short-sleep.** Sleep < 6 h. Earlier bed. Source: Fullagar et al. 2015.
 - **recovery.soreness.** Soreness ≥ 6 of 7. One set fewer. Source: Hooper 1995.

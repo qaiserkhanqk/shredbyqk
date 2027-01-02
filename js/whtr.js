@@ -92,7 +92,9 @@ export function newestWaist(S = {}, now = Date.now()) {
  */
 export function syncWaist(S, now = Date.now()) {
   const p = S?.profile; if (!p) return false;
-  const w = newestWaist(S, now); if (!w) return false;
+  const w = newestWaist(S, now);
+  // The only reading was deleted (1 Jan 2027): its copy goes too. waistAt is written here only, so an older save's own waist stays.
+  if (!w) { if (p.waistAt == null || waistLog(S).length) return false; delete p.waistCm; delete p.waistAt; return true; }
   if (+p.waistCm === w.cm && +p.waistAt === w.at) return false;
   p.waistCm = w.cm; p.waistAt = w.at;
   return true;

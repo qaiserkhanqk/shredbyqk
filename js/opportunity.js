@@ -228,7 +228,7 @@ export function lastActivityKey(S) {
   const bump = t => { if (typeof t === 'number' && t > 0) { const k = todayKey(t); if (!best || k > best) best = k; } };
   for (const s of S?.sessions || []) if (!s?.demo) bump(s.at);
   for (const w of S?.outside || []) bump(+w.start);
-  for (const r of S?.runs || []) bump(r.at);
+  for (const r of [...(S?.runs || []), ...(S?.run?.log || [])]) bump(r?.at);
   for (const c of S?.classes || []) bump(c.at);
   for (const c of S?.checkins || []) bump(c.at);
   return best;

@@ -4,6 +4,7 @@
 //   2. Plan updates: when QK edited a client's diet plan on the dashboard, they get "QK updated your plan".
 //   3. Only for clients who chose "a gentle nudge too": one reminder after 3 quiet days, at most weekly.
 //   Logging gaps do not generate a push.
+//   4. Moderators, when a friend's photo or comment was reported (every run, see reportAlerts).
 //   5. QK's broadcasts from the dashboard, and QK's chat replies: sent within the hour (the hourly run sends only these).
 // Never more than one notification per client per day (see plan()).
 // Runs from .github/workflows/push.yml (no server needed), or by hand:
@@ -95,6 +96,22 @@ export function broadcastJobs({ messages = [], subs = [], profiles = [], day = t
   return out;
 }
 
+/** Reported photos and comments (friends, 1 Jan 2027): tell each moderator's phones, once per report and again a day later
+ *  while it still waits. The server says who is due (club_friend_alerts). The words give nothing away, whatever previews
+ *  the person chose. A moderator counts as told only when a phone was reached. */
+export async function reportAlerts({ rpc, get, push, drop }) {
+  let due; try { due = await rpc('club_friend_alerts'); } catch (e) { if (e.status === 404) return { sent: 0 }; throw e; } // friends is not on this server
+  if (!due?.length) return { sent: 0 };
+  const ids = due.map(d => d.user_id).join(','), [subs, off] = await Promise.all([get(`/rest/v1/push_subs?client_id=in.(${ids})&select=*`), get(`/rest/v1/profiles?id=in.(${ids})&notify=eq.off&select=id,notify`)]);
+  const quiet = new Set(off.filter(p => p.notify === 'off').map(p => p.id)), who = new Set(); let sent = 0;
+  for (const d of due) if (!quiet.has(d.user_id)) for (const s of subs) if (s.client_id === d.user_id) {
+    const st = await push(s, { title: LOCK_TITLE, body: 'Something needs a quick look. Open Shred to see it.', url: './coach.html#reports', tag: 'qk-mod' });
+    if (st === 404 || st === 410) await drop(s.endpoint); else if (st >= 200 && st < 300) { sent++; who.add(d.user_id); }
+  }
+  if (who.size) await rpc('club_friend_alerted', { who: [...who] });
+  return { sent };
+}
+
 async function main() {
   for (const k of ['SUPABASE_URL', 'SUPABASE_SERVICE_ROLE_KEY', 'VAPID_PUBLIC_KEY', 'VAPID_PRIVATE_KEY']) if (!E[k]) { console.log(`Not set up yet (${k} missing): nothing sent.`); return; }
   const base = E.SUPABASE_URL.replace(/\/$/, ''), H = { apikey: E.SUPABASE_SERVICE_ROLE_KEY, Authorization: `Bearer ${E.SUPABASE_SERVICE_ROLE_KEY}`, 'Content-Type': 'application/json' };
@@ -116,6 +133,12 @@ async function main() {
   const replies = await get('/rest/v1/chats?sender=eq.coach&pushed_at=is.null&read_at=is.null&order=created_at.desc&select=id,client_id,body&limit=2000').catch(() => []);
   const latest = [...new Map(replies.map(r => [r.client_id, r])).values()].reverse();
   const bjobs = broadcastJobs({ messages: [...msgs, ...latest.map(r => ({ id: 'c' + r.id, client_id: r.client_id, title: 'QK replied', body: r.body.slice(0, 140), reply: true }))], subs, profiles, day });
+  const ra = await reportAlerts({ get,
+    rpc: async (n, a = {}) => { const r = await fetch(`${base}/rest/v1/rpc/${n}`, { method: 'POST', headers: H, body: JSON.stringify(a) }); if (!r.ok) throw Object.assign(new Error(`${n}: HTTP ${r.status}`), { status: r.status }); const t = await r.text(); return t ? JSON.parse(t) : null; },
+    push: (s, m) => send(s, m, vapid).catch(e => { console.warn(e.message); return 0; }),
+    drop: ep => fetch(`${base}/rest/v1/push_subs?endpoint=eq.${encodeURIComponent(ep)}`, { method: 'DELETE', headers: H }) })
+    .catch(e => { console.error('report alerts:', e.message); process.exitCode = 1; return { sent: 0 }; }); // the other notifications still go
+  if (ra.sent) console.log(`${ra.sent} report alerts sent.`);
   const jobs = E.PUSH_ONLY === 'broadcasts' ? [] : plan({ profiles, subs, plans, day });
   let sent = 0, gone = 0;
   for (const j of bjobs) {

@@ -27,7 +27,7 @@ public class TextScanPlugin: CAPPlugin, CAPBridgedPlugin, UIImagePickerControlle
         pending = call
         DispatchQueue.main.async {
             guard let vc = self.bridge?.viewController else { call.reject("no-view"); return }
-            let sheet = UIAlertController(title: "Your lab report", message: "The PDF from the lab, or a clear photo of each page.", preferredStyle: .actionSheet)
+            let sheet = UIAlertController(title: call.getString("title") ?? "Your lab report", message: call.getString("message") ?? "The PDF from the lab, or a clear photo of each page.", preferredStyle: .actionSheet)
             sheet.addAction(UIAlertAction(title: "Choose a PDF", style: .default) { _ in
                 let doc = UIDocumentPickerViewController(forOpeningContentTypes: [.pdf, .image], asCopy: true)
                 doc.delegate = self; vc.present(doc, animated: true)

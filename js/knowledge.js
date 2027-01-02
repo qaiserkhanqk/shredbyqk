@@ -12,6 +12,7 @@
 import { CONDITIONS } from './rehab.js';
 import { strokeSigns } from './stroke-signs.js';
 import { BLOCKS } from './periodise.js';
+import { labelsLine } from './cycle/phase-labels.js'; // the same table the Cycle page draws (1 Jan 2027)
 import { TESTS as LONGEVITY_TESTS } from './longevity.js';
 import { MARKERS, show } from './bloods.js';
 import { LAB } from './brain.js';
@@ -20,6 +21,7 @@ import { ambulanceLine } from './safety.js';
 import { iAmUnwell } from './unwell-words.js';
 import { MORE } from './knowledge-more.js'; // every department's written answers, 31 Dec 2026
 import { index, find } from './knowledge-match.js';
+import { calm } from './alarm-words.js'; // old and cleared, or a joke (1 Jan 2027)
 import { retrieve, kbAnswer } from './muhammad-knowledge.js';
 
 const first = (s, n = 1) => (String(s || '').match(/[^.!?]+[.!?]+/g) || [String(s || '')]).slice(0, n).map(x => x.trim()).join(' ');
@@ -164,7 +166,7 @@ const WRITTEN = [
     src: 'Simons et al. 2016; Melby-Lervåg 2016', strength: 'strong' },
   // ---------- Cycle ----------
   { id: 'cyclephase', topic: 'cycle', keys: ['cycle phase', 'cycle syncing', 'luteal', 'follicular', 'train by cycle', 'period training', 'phase adjustment', 'cycle training', 'ovulation'],
-    a: 'Your plan doesn\'t change by cycle phase: research on phase-based training shows small, unclear effects, and timing varies a lot between women. Train by how you feel each day.',
+    a: `Your plan doesn't change by cycle phase: studies show small, unclear effects. Train by how you feel. ${labelsLine()}`,
     more: 'If a day feels heavy, go lighter; if you feel strong, go for it. Your own pattern matters more than the calendar.',
     src: 'McNulty 2020 meta-analysis', strength: 'limited' },
   { id: 'cyclepredict', topic: 'cycle', keys: ['period prediction', 'next period', 'how accurate period', 'predict period'],
@@ -263,7 +265,7 @@ export const asksWhy = text => WHY.test(String(text || '')) || EVIDENCE.test(Str
 /* ---------- Red flags: these go to a doctor, whatever else was asked ---------- */
 const RED = /\b(chest (pain|tight\w*) (when|while|during|on) (i )?(run|train|exercis|lift|walk)\w*|faint(ed|ing)?|passed out|black(ed)? out|coughing (up )?blood|sudden (weakness|numbness|breathless\w*)|can'?t (bear|put) weight|heard a pop|numb(ness)? (around|in) (my )?(bottom|groin|genitals|saddle)|lost (bladder|bowel) control|calf (is )?(swollen|hot)|slurred speech|face drooping|(knee|ankle|shoulder|calf|achilles|hamstring|it) (just )?(popped|snapped)|swell(ed|s)? up (straight away|right away|immediately|fast|quickly)|hit (my|his|her) head|head (injury|knock)|concussion|knocked out|(foot|leg) (feels |is |has gone |went )?(weak|floppy)|foot drop|legs? giving way|chakkar (aa|a) (gaya|gayi|gya))\b|seene mein dard|behosh/i;
 // Signs of a stroke: one rule by combination, in its own file (31 Dec 2026).
-export const redFlag = text => { const t = String(text || ''); return RED.test(t) || strokeSigns(t); };
+export const redFlag = text => { const t = String(text || ''); return (RED.test(t) || strokeSigns(t)) && !calm(t); };
 export const RED_FLAG_TEXT = {
   en: 'Please see a doctor today. If you fainted during exercise, have ongoing chest pain, or symptoms are sudden or severe, call an ambulance now (' + ambulanceLine('en') + ').',
   roman: 'Please aaj hi doctor ko dikhayein. Agar exercise ke dauran behosh hue, seene mein dard abhi bhi hai, ya alamat achanak ya bohat shadeed hain to abhi ambulance call karein (' + ambulanceLine('roman') + ').',

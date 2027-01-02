@@ -10,6 +10,7 @@
 //  • Blood results: "ask your doctor" only. Never iron tablets, never a dose. Under 18: no blood or supplement cards.
 //  • Cosmetic guidance: nothing here names a condition or promises a result. Where studies found nothing, it says so.
 //  • Nothing here is synced or sent to a coach. Pure (no DOM); tests/beauty-focus.test.mjs.
+import { everyFood } from '../hair.js';
 import { LEVELS } from './evidence.js';
 import { lifestyleDays, dayKey } from './patterns.js';
 
@@ -127,14 +128,14 @@ export const HONEST = Object.freeze({
  * @returns { cards: [{ id, title, text, level, levelLabel, source, basis, doctor? }], unknown: [string], honest: [string] }
  */
 export function focus(kind, inputs = {}) {
-  const i = inputs, c = [], minor = !!i.minor;
+  const i = inputs, c = [], minor = !!i.minor, name = i.name || everyFood; // name: js/hair-foods.js foodWords
   if (!minor) c.push(...bloodCards(kind, i.bloods));
   const period = i.cycle && Number.isFinite(i.cycle.day) && i.cycle.day >= 1 && i.cycle.day <= 7;
   const before = i.cycle && Number.isFinite(i.cycle.daysToNext) && i.cycle.daysToNext >= 0 && i.cycle.daysToNext <= 7;
   if (kind === 'hair') {
     if (i.stress === 'run' || i.stress === 'high') c.push(card('stress', i.stress === 'run' ? 'A demanding few days' : 'A demanding day', 'Extra shedding can follow a hard stretch by about 3 months, and for many people it settles by itself. Nothing to change in your hair care: be gentle with it, and rest where you can.', 'limited', SRC.stressHair, 'R', { weight: i.stress === 'run' ? 6 : 4 }));
-    if (i.foodLow === true) c.push(card('eat', 'Eat enough this week', minor ? 'Your food log has been well under your targets. Regular meals with some protein at each one matter for hair.' : 'Your food log has been well under your targets on most days. Very low-calorie or low-protein eating is linked with more shedding: have protein at each meal (eggs, daal, chicken, fish, dahi).', 'limited', SRC.guo, 'R', { weight: 7 }));
-    if ((period || i.losing) && i.foodLow !== true) c.push(card('ironFood', 'Iron-rich food', `${period ? 'You are in the first week of your cycle. ' : ''}Have an iron-rich dish today: palak gosht, qeema, cholay or daal, with lemon or fruit on the side. Studies of iron and hair disagree, so this is ordinary good eating, not a fix. No iron tablets without a doctor.`, 'limited', SRC.ironHair, period && !i.losing ? 'J' : 'R', { weight: 3 }));
+    if (i.foodLow === true) c.push(card('eat', 'Eat enough this week', minor ? 'Your food log has been well under your targets. Regular meals with some protein at each one matter for hair.' : 'Your food log has been well under your targets on most days. Very low-calorie or low-protein eating is linked with more shedding: have protein at each meal (' + name([['eggs', 'egg'], ['daal'], ['chicken', 'chicken'], ['fish', 'fish'], ['dahi', 'dairy']]) + ').', 'limited', SRC.guo, 'R', { weight: 7 }));
+    if ((period || i.losing) && i.foodLow !== true) c.push(card('ironFood', 'Iron-rich food', `${period ? 'You are in the first week of your cycle. ' : ''}Have an iron-rich dish today: ${name([['palak gosht', 'meat'], ['qeema', 'meat'], ['cholay'], ['daal']])}, with lemon or fruit on the side. Studies of iron and hair disagree, so this is ordinary good eating, not a fix. No iron tablets without a doctor.`, 'limited', SRC.ironHair, period && !i.losing ? 'J' : 'R', { weight: 3 }));
     if (i.uv != null && i.uv >= CUT.uvHigh) c.push(card('sun', 'Cover your hair in the midday sun', `UV is about ${i.uv} now (${i.uv >= CUT.uvVeryHigh ? 'very high' : 'high'}). Strong sun dries the hair shaft and fades colour: a hat or scarf is enough.`, 'limited', `${SRC.uvHair}; ${SRC.uvBands}`, 'R', { weight: i.uv >= CUT.uvVeryHigh ? 5 : 2 }));
     if (i.tempC != null && i.tempC >= CUT.hotC) c.push(card('heat', 'A hot day', `It feels like about ${Math.round(i.tempC)}°C. If your scalp is sweaty, washing it today is fine: wash as often as your scalp needs.`, 'guidance', SRC.judgement, 'J', { weight: 1 }));
     if (i.sleepPoor === true) c.push(card('sleep', 'A short or poor night', 'No study shows that one bad night changes your hair. Poor sleep and stress often go together, so an early night is worth it for other reasons.', 'none', SRC.judgement, 'J', { weight: 1 }));

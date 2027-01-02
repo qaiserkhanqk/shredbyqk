@@ -461,7 +461,7 @@ const pc = (id, title, text, level, source, why) => ({ id, title, text, level, s
  * (S.beauty.hair.profile); opts: { region, minor, lowFood, hasDish, gate (today's activityGate result) }. Returns { care, food, habits, moves, doctor }.
  * Photo readings and the person's own ticks both feed it: a photo reading alone never adds a product.
  */
-export function scalpPlan(latest = null, profile = {}, { region = null, minor = false, lowFood = false, hasDish = () => true, flags = [], gate = null } = {}) {
+export function scalpPlan(latest = null, profile = {}, { region = null, minor = false, lowFood = false, hasDish = () => true, flags = [], gate = null, name = H.everyFood, fits = () => true } = {}) { // name, fits: js/hair-foods.js foodRules
   const r = latest?.ratings || {}, sk = latest?.skin || {};
   // The person's own ticks shape the Hair-page profile the hair plan already understands.
   const p = { ...profile, concerns: [...new Set([].concat(profile.concerns || [], r.flakes ? ['flaking'] : [], r.tight ? ['dryness'] : []))] };
@@ -469,7 +469,7 @@ export function scalpPlan(latest = null, profile = {}, { region = null, minor = 
   // 31 Dec 2026: what was ticked at the scan counts like the Hair page's answer. A sore scalp goes to a doctor, not to a shampoo or massage.
   p.other = [...new Set([].concat(p.other || [], flags).filter(x => x !== 'none' || !flags.length))];
   const sore = p.other.includes('scalpSore');
-  const cards = H.plan(p, { region, minor, lowFood });
+  const cards = H.plan(p, { region, minor, lowFood, name });
   const isFood = c => ['ironFood', 'vitD', 'eatEnough', 'supplements', 'biotin'].includes(c.id);
   const isHabit = c => ['sun', 'trigger', 'water', 'tight', 'heat'].includes(c.id);
   const care = cards.filter(c => !isFood(c) && !isHabit(c)), food = cards.filter(isFood), habits = cards.filter(isHabit);
@@ -478,7 +478,7 @@ export function scalpPlan(latest = null, profile = {}, { region = null, minor = 
   if (sk.flakes != null && sk.flakes >= BANDS.flakes[0][0] && !r.flakes) care.push(pc('photoFlakes', 'Light specks near your part', SPECKS_TEXT, 'guidance', H.SRC.aadDandruff, SPECKS_LIMIT)); // 19 Dec 2026: no shampoo or medicated care from pixels
   if (sk.shine != null && sk.shine >= BANDS.shine[1][0] && !r.oil) care.push(pc('photoShine', 'Visible shine', 'Some shine is visible on the scalp in this photo. Look again a day after washing, in the same light.', 'guidance', PLAN_SRC.sweat, 'Shine in a photo depends on light, sweat and products; it is not a measure of oil.'));
   // Food: the app's own dishes.
-  const dishes = H.foods(p, hasDish).slice(0, 6);
+  const dishes = H.foods(p, hasDish, fits).slice(0, 6);
   if (dishes.length && losing) food.push(pc('dishes', 'Dishes from your food list', `${dishes.map(d => d.name).join(', ')}. These give iron and protein, which hair needs to grow.`, 'moderate', PLAN_SRC.protein, 'Hair is mostly protein (keratin); low iron and low protein are linked with more shedding.'));
   if (losing || r.itch) habits.push(pc('sleep', 'Sleep 7 hours or more', 'Go to bed and get up at the same times, and keep the phone out of bed.', 'guidance', PLAN_SRC.sleep, 'Our advice: poor sleep and stress go together, and both are linked with shedding in general. This page cannot tell why your hair is shedding.'));
   // Shown only when she ticked a recent big change herself (as js/hair.js does); with none ticked no cause is offered and
